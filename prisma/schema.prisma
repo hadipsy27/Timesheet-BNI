@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  passwordHash String
+  name         String
+  npp          String?
+  divisi       String?
+  departemen   String?
+  kelompok     String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  timesheets   Timesheet[]
+}
+
+model Timesheet {
+  id        String           @id @default(cuid())
+  userId    String
+  month     Int
+  year      Int
+  code      String
+  status    String           @default("DRAFT")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries   TimesheetEntry[]
+
+  @@unique([userId, month, year])
+  @@index([userId])
+}
+
+model TimesheetEntry {
+  id          String    @id @default(cuid())
+  timesheetId String
+  date        DateTime  @db.Date
+  checkIn     String?
+  checkOut    String?
+  status      String?
+  project     String?
+  projectCode String?
+  aipFitur    String?
+  activity    String?
+  timesheet   Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+
+  @@unique([timesheetId, date])
+  @@index([timesheetId])
+}

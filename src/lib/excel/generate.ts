@@ -1,0 +1,305 @@
+import ExcelJS from "exceljs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {
+  dateKey,
+  excelDateSerial,
+  sheetName,
+  timeToFraction,
+  daysInMonth,
+} from "@/lib/dates";
+
+export type GenerateProfile = {
+  name: string;
+  npp?: string | null;
+  divisi?: string | null;
+  departemen?: string | null;
+  kelompok?: string | null;
+};
+
+export type GenerateEntry = {
+  date: Date | string;
+  checkIn?: string | null;
+  checkOut?: string | null;
+  status?: string | null;
+  project?: string | null;
+  projectCode?: string | null;
+  aipFitur?: string | null;
+  activity?: string | null;
+};
+
+export type GenerateInput = {
+  profile: GenerateProfile;
+  month: number;
+  year: number;
+  entries: GenerateEntry[];
+};
+
+const TEMPLATE_DAYS = 30;
+const FIRST_DATA_ROW = 12;
+const STATUS_COLUMN: Record<string, number> = {
+  H: 6, // F
+  C: 7, // G
+  I: 8, // H
+  S: 9, // I
+  L: 10, // J
+};
+
+function templatePath(): string {
+  return path.join(process.cwd(), "docs", "template", "Timesheet_Template.xlsx");
+}
+
+type InternalWorksheet = ExcelJS.Worksheet & {
+  _merges?: Record<string, unknown>;
+  _unMergeMaster?: (master: ExcelJS.Cell) => void;
+};
+
+function clearMergesFromRow(ws: ExcelJS.Worksheet, fromRow: number) {
+  const internal = ws as InternalWorksheet;
+  const keys = Object.keys(internal._merges ?? {});
+  for (const address of keys) {
+    const match = /^([A-Z]+)(\d+)$/.exec(address);
+    if (!match) continue;
+    if (Number(match[2]) < fromRow) continue;
+    try {
+      internal._unMergeMaster?.(ws.getCell(address));
+    } catch {
+      // ignore stale merges
+    }
+  }
+}
+
+function findRowByText(
+  ws: ExcelJS.Worksheet,
+  column: number,
+  text: string
+): number | null {
+  for (let row = FIRST_DATA_ROW; row <= ws.rowCount; row += 1) {
+    const value = ws.getRow(row).getCell(column).value;
+    if (typeof value === "string" && value.trim() === text) return row;
+  }
+  return null;
+}
+
+function clearRowData(row: ExcelJS.Row) {
+  for (let col = 6; col <= 10; col += 1) {
+    row.getCell(col).value = null;
+  }
+  for (let col = 13; col <= 17; col += 1) {
+    row.getCell(col).value = null;
+  }
+}
+
+function insertDataRows(ws: ExcelJS.Worksheet, count: number) {
+  const styleSource = ws.getRow(FIRST_DATA_ROW + TEMPLATE_DAYS - 1);
+  for (let index = 0; index < count; index += 1) {
+    ws.spliceRows(FIRST_DATA_ROW + TEMPLATE_DAYS + index, 0, []);
+    const target = ws.getRow(FIRST_DATA_ROW + TEMPLATE_DAYS + index);
+    target.height = styleSource.height;
+    for (let col = 1; col <= 27; col += 1) {
+      target.getCell(col).style = styleSource.getCell(col).style;
+    }
+  }
+}
+
+function shiftImages(ws: ExcelJS.Worksheet, delta: number) {
+  if (delta === 0) return;
+  const images = ws.getImages();
+  for (const image of images) {
+    const range = image.range as unknown as {
+      tl: { nativeRow: number; nativeCol: number };
+      br?: { nativeRow: number; nativeCol: number };
+    };
+    if (range.tl.nativeRow >= FIRST_DATA_ROW + TEMPLATE_DAYS - 1) {
+      range.tl.nativeRow += delta;
+      if (range.br && typeof range.br.nativeRow === "number") {
+        range.br.nativeRow += delta;
+      }
+    }
+  }
+}
+
+export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
+  const { profile, month, year, entries } = input;
+  const totalDays = daysInMonth(year, month);
+  const entryMap = new Map<string, GenerateEntry>();
+  for (const entry of entries) {
+    const key =
+      typeof entry.date === "string"
+        ? entry.date.slice(0, 10)
+        : dateKey(entry.date);
+    entryMap.set(key, entry);
+  }
+
+  const workbook = new ExcelJS.Workbook();
+  const buffer = await fs.readFile(templatePath());
+  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  const ws = workbook.worksheets[0];
+  if (!ws) throw new Error("Template tidak memiliki worksheet");
+
+  // 1. Sesuaikan jumlah baris data dengan jumlah hari pada bulan.
+  const rowDelta = totalDays - TEMPLATE_DAYS;
+  if (rowDelta > 0) {
+    insertDataRows(ws, rowDelta);
+  } else if (rowDelta < 0) {
+    ws.spliceRows(FIRST_DATA_ROW + totalDays, Math.abs(rowDelta));
+  }
+  shiftImages(ws, rowDelta);
+
+  const lastDataRow = FIRST_DATA_ROW + totalDays - 1;
+
+  // Template asli menyimpan baris 12-36 dalam keadaan tersembunyi. Buka semua
+  // baris data agar seluruh tanggal terlihat saat file dibuka pengguna.
+  for (let rowNumber = FIRST_DATA_ROW; rowNumber <= lastDataRow; rowNumber += 1) {
+    const row = ws.getRow(rowNumber);
+    row.hidden = false;
+    row.outlineLevel = 0;
+  }
+
+  // Buka file pada posisi awal, bukan pada sel terakhir template (N41).
+  ws.views = ws.views.map((view) => ({ ...view, activeCell: "A1" }));
+
+  // 2. Nama sheet mengikuti bulan.
+  ws.name = sheetName(month);
+
+  // 3. Header identitas.
+  ws.getCell("F2").value = profile.name;
+  ws.getCell("F3").value = profile.npp ? `: ${profile.npp}` : ": ";
+  ws.getCell("F4").value = profile.divisi ? `: ${profile.divisi}` : ": ";
+  ws.getCell("F5").value = profile.departemen ? `: ${profile.departemen}` : ": ";
+  ws.getCell("F6").value = profile.kelompok ? `: ${profile.kelompok}` : ": ";
+  ws.getCell("F7").value = `: ${monthName(month)} ${year}`;
+
+  // 4. Isi data harian.
+  const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
+  for (let day = 1; day <= totalDays; day += 1) {
+    const rowNumber = FIRST_DATA_ROW + day - 1;
+    const row = ws.getRow(rowNumber);
+    const entry = entryMap.get(
+      dateKey(new Date(Date.UTC(year, month - 1, day)))
+    );
+
+    clearRowData(row);
+    row.getCell(1).value = day;
+    row.getCell(2).value = excelDateSerial(year, month, day);
+    row.getCell(2).numFmt = "d-mmm-yy";
+
+    const inFraction = timeToFraction(entry?.checkIn ?? null);
+    const outFraction = timeToFraction(entry?.checkOut ?? null);
+    row.getCell(3).value = inFraction;
+    row.getCell(3).numFmt = "h:mm";
+    row.getCell(4).value = outFraction;
+    row.getCell(4).numFmt = "h:mm";
+
+    if (inFraction !== null && outFraction !== null) {
+      const result =
+        outFraction - inFraction + (outFraction < inFraction ? 1 : 0);
+      row.getCell(5).value = {
+        formula: `IF(D${rowNumber}<C${rowNumber},D${rowNumber}-C${rowNumber}+1,D${rowNumber}-C${rowNumber})`,
+        result,
+      };
+    } else {
+      row.getCell(5).value = null;
+    }
+    row.getCell(5).numFmt = "h:mm";
+
+    const status = entry?.status?.toUpperCase() ?? "";
+    if (status && STATUS_COLUMN[status]) {
+      counts[status] = (counts[status] ?? 0) + 1;
+      row.getCell(STATUS_COLUMN[status]).value = status;
+    }
+
+    row.getCell(11).value = entry?.project ?? null; // K
+    row.getCell(12).value = entry?.projectCode ?? null; // L
+    row.getCell(13).value = entry?.aipFitur ?? null; // M
+    row.getCell(14).value = entry?.activity ?? null; // N
+
+    if (!entry?.activity) {
+      const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+      if (weekday === 6) row.getCell(14).value = "Sabtu";
+      if (weekday === 0) row.getCell(14).value = "Minggu";
+    }
+  }
+
+  // 5. Baris rekap & tanda tangan.
+  const summaryRow = findRowByText(ws, 5, "Jumlah") ?? lastDataRow + 1;
+  const signRow = findRowByText(ws, 3, "Pemohon") ?? summaryRow + 3;
+
+  // 6. Rebuild seluruh merged cell di area data, rekap, dan tanda tangan.
+  clearMergesFromRow(ws, FIRST_DATA_ROW);
+  for (let row = FIRST_DATA_ROW; row <= lastDataRow; row += 1) {
+    ws.mergeCells(`N${row}:Q${row}`);
+  }
+  const signatureRanges = [
+    `C${signRow}:G${signRow}`,
+    `H${signRow}:K${signRow}`,
+    `L${signRow}:M${signRow}`,
+    `N${signRow}:P${signRow}`,
+    `C${signRow + 1}:G${signRow + 5}`,
+    `H${signRow + 1}:K${signRow + 5}`,
+    `L${signRow + 1}:M${signRow + 5}`,
+  ];
+  for (const range of signatureRanges) {
+    ws.mergeCells(range);
+  }
+  const namesRow = signRow + 6;
+  for (const range of [
+    `C${namesRow}:G${namesRow}`,
+    `H${namesRow}:K${namesRow}`,
+    `L${namesRow}:M${namesRow}`,
+    `N${namesRow}:P${namesRow}`,
+  ]) {
+    ws.mergeCells(range);
+  }
+
+  // 7. Nilai rekap.
+  ws.getCell(`E${summaryRow}`).value = "Jumlah";
+  const summaryColumns: Array<[string, number]> = [
+    ["H", 6],
+    ["C", 7],
+    ["I", 8],
+    ["S", 9],
+    ["L", 10],
+  ];
+  for (const [letter, column] of summaryColumns) {
+    const columnLetter = String.fromCharCode(64 + column);
+    ws.getRow(summaryRow).getCell(column).value = {
+      formula: `COUNTIF(${columnLetter}${FIRST_DATA_ROW}:${columnLetter}${lastDataRow},"${letter}")`,
+      result: counts[letter] ?? 0,
+    };
+  }
+
+  // 8. Nama pada blok tanda tangan.
+  ws.getRow(namesRow).getCell(3).value = profile.name;
+  ws.getRow(namesRow).getCell(8).value =
+    process.env.EXAMINER_NAME || "Rizky dellireza";
+  ws.getRow(namesRow).getCell(12).value =
+    process.env.APPROVER_NAME || " Markus Adrian Karjadi";
+
+  // 9. Pastikan Excel menghitung ulang saat dibuka.
+  const calc = workbook as unknown as {
+    calcProperties?: { fullCalcOnLoad?: boolean };
+  };
+  if (calc.calcProperties) calc.calcProperties.fullCalcOnLoad = true;
+
+  const output = await workbook.xlsx.writeBuffer();
+  return Buffer.from(output);
+}
+
+function monthName(month: number): string {
+  const names = [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+  ];
+  return names[month - 1];
+}
