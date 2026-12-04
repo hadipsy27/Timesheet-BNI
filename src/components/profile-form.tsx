@@ -10,6 +10,8 @@ type Profile = {
   divisi: string | null;
   departemen: string | null;
   kelompok: string | null;
+  examinerName: string;
+  approverName: string;
   signatureImage: string | null;
 };
 
@@ -48,6 +50,8 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
     divisi: profile.divisi ?? "",
     departemen: profile.departemen ?? "",
     kelompok: profile.kelompok ?? "",
+    examinerName: profile.examinerName,
+    approverName: profile.approverName,
   });
   const [signature, setSignature] = useState<string | null>(
     profile.signatureImage ?? null
@@ -195,7 +199,43 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
       </div>
 
       <div className="border-t border-slate-100 pt-4">
-        <label className="label">Tanda tangan</label>
+        <h2 className="text-sm font-semibold text-slate-900">
+          Pemeriksa &amp; Penyetuju
+        </h2>
+        <p className="mb-3 mt-1 text-xs text-slate-500">
+          Nama ini otomatis tercetak pada blok tanda tangan di file Excel.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="profile-examiner">
+              Diperiksa oleh
+            </label>
+            <input
+              id="profile-examiner"
+              className="input"
+              required
+              value={form.examinerName}
+              onChange={(event) => update("examinerName", event.target.value)}
+              placeholder="Rizky dellireza"
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="profile-approver">
+              Disetujui oleh
+            </label>
+            <input
+              id="profile-approver"
+              className="input"
+              required
+              value={form.approverName}
+              onChange={(event) => update("approverName", event.target.value)}
+              placeholder="Markus Adrian Karjadi"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-slate-100 pt-4">
         <p className="mb-3 text-xs text-slate-500">
           Cukup unggah sekali. Tanda tangan ini otomatis ditempel pada bagian
           Pemohon di setiap file Excel yang Anda generate.

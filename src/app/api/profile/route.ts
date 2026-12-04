@@ -17,6 +17,8 @@ export async function GET() {
       divisi: true,
       departemen: true,
       kelompok: true,
+      examinerName: true,
+      approverName: true,
       signatureImage: true,
     },
   });
@@ -40,6 +42,12 @@ export async function PATCH(request: Request) {
       divisi: parsed.data.divisi || null,
       departemen: parsed.data.departemen || null,
       kelompok: parsed.data.kelompok || null,
+      ...(parsed.data.examinerName
+        ? { examinerName: parsed.data.examinerName }
+        : {}),
+      ...(parsed.data.approverName
+        ? { approverName: parsed.data.approverName }
+        : {}),
       ...(parsed.data.signatureImage !== undefined
         ? { signatureImage: parsed.data.signatureImage || null }
         : {}),
@@ -52,6 +60,8 @@ export async function PATCH(request: Request) {
       divisi: true,
       departemen: true,
       kelompok: true,
+      examinerName: true,
+      approverName: true,
       signatureImage: true,
     },
   });

@@ -20,6 +20,8 @@ export type GenerateProfile = {
   divisi?: string | null;
   departemen?: string | null;
   kelompok?: string | null;
+  examinerName?: string | null;
+  approverName?: string | null;
   signatureImage?: string | null;
 };
 
@@ -398,9 +400,9 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   // 8. Nama pada blok tanda tangan.
   ws.getRow(namesRow).getCell(3).value = profile.name;
   ws.getRow(namesRow).getCell(8).value =
-    process.env.EXAMINER_NAME || "Rizky dellireza";
+    profile.examinerName || "Rizky dellireza";
   ws.getRow(namesRow).getCell(12).value =
-    process.env.APPROVER_NAME || " Markus Adrian Karjadi";
+    profile.approverName || "Markus Adrian Karjadi";
 
   // 8b. Beri latar abu-abu pada kegiatan Sabtu/Minggu/cuti.
   for (const rowNumber of grayActivityRows) {

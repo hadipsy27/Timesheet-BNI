@@ -28,6 +28,8 @@ export async function POST(_request: Request, context: RouteContext) {
         divisi: timesheet.user.divisi,
         departemen: timesheet.user.departemen,
         kelompok: timesheet.user.kelompok,
+        examinerName: timesheet.user.examinerName,
+        approverName: timesheet.user.approverName,
         signatureImage: timesheet.user.signatureImage,
       },
       month: timesheet.month,

@@ -20,6 +20,8 @@ export default async function ProfilePage() {
       divisi: true,
       departemen: true,
       kelompok: true,
+      examinerName: true,
+      approverName: true,
       signatureImage: true,
     },
   });

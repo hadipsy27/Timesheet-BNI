@@ -15,6 +15,18 @@ export const profileSchema = z.object({
   divisi: z.string().trim().max(50).optional().nullable(),
   departemen: z.string().trim().max(50).optional().nullable(),
   kelompok: z.string().trim().max(50).optional().nullable(),
+  examinerName: z
+    .string()
+    .trim()
+    .min(1, "Nama pemeriksa wajib diisi")
+    .max(120, "Nama pemeriksa terlalu panjang")
+    .optional(),
+  approverName: z
+    .string()
+    .trim()
+    .min(1, "Nama penyetuju wajib diisi")
+    .max(120, "Nama penyetuju terlalu panjang")
+    .optional(),
   signatureImage: z
     .string()
     .max(2_500_000, "Ukuran tanda tangan terlalu besar")

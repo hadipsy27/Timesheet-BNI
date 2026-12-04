@@ -362,9 +362,9 @@ DATABASE_URL=postgresql://...
 AUTH_SECRET=...
 AUTH_URL=http://localhost:3000
 SOFFICE_PATH=soffice
-EXAMINER_NAME=Rizky dellireza
-APPROVER_NAME=Markus Adrian Karjadi
 ```
+
+Nama pemeriksa, penyetuju, dan tanda tangan diatur per pengguna melalui menu **Profil** (bukan environment variable).
 
 ---
 
