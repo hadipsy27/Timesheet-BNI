@@ -52,6 +52,7 @@ model TimesheetEntry {
   project     String?
   projectCode String?
   aipFitur    String?
+  aplikasiTerdampak String?
   activity    String?
   timesheet   Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
 

@@ -18,6 +18,7 @@ type Entry = {
   project: string | null;
   projectCode: string | null;
   aipFitur: string | null;
+  aplikasiTerdampak: string | null;
   activity: string | null;
 };
 
@@ -40,6 +41,7 @@ type Row = {
   project: string;
   projectCode: string;
   aipFitur: string;
+  aplikasiTerdampak: string;
   activity: string;
 };
 
@@ -75,6 +77,7 @@ function buildRows(timesheet: Timesheet, entries: Entry[]): Row[] {
       project: entry?.project ?? "",
       projectCode: entry?.projectCode ?? "",
       aipFitur: entry?.aipFitur ?? "",
+      aplikasiTerdampak: entry?.aplikasiTerdampak ?? "",
       activity: entry?.activity ?? "",
     });
   }
@@ -168,6 +171,7 @@ export default function TimesheetEditor({
         project: row.project || null,
         projectCode: row.projectCode || null,
         aipFitur: row.aipFitur || null,
+        aplikasiTerdampak: row.aplikasiTerdampak || null,
         activity: row.activity || null,
       })),
     };
@@ -384,7 +388,7 @@ export default function TimesheetEditor({
 
       <div className="card overflow-hidden">
         <div className="max-h-[70vh] overflow-auto">
-          <table className="min-w-[1180px] w-full border-collapse text-sm">
+          <table className="min-w-[1360px] w-full border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">
               <tr>
                 <th className="px-3 py-3">No</th>
@@ -396,6 +400,7 @@ export default function TimesheetEditor({
                 <th className="px-3 py-3">Project</th>
                 <th className="px-3 py-3">Project Code</th>
                 <th className="px-3 py-3">AIP Fitur</th>
+                <th className="px-3 py-3">Aplikasi Terdampak</th>
                 <th className="px-3 py-3">Kegiatan</th>
               </tr>
             </thead>
@@ -497,6 +502,18 @@ export default function TimesheetEditor({
                         value={row.aipFitur}
                         onChange={(event) =>
                           updateRow(row.day, { aipFitur: event.target.value })
+                        }
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        className="input w-[150px]"
+                        value={row.aplikasiTerdampak}
+                        maxLength={200}
+                        onChange={(event) =>
+                          updateRow(row.day, {
+                            aplikasiTerdampak: event.target.value,
+                          })
                         }
                       />
                     </td>

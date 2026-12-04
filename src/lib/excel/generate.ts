@@ -33,6 +33,7 @@ export type GenerateEntry = {
   project?: string | null;
   projectCode?: string | null;
   aipFitur?: string | null;
+  aplikasiTerdampak?: string | null;
   activity?: string | null;
 };
 
@@ -46,7 +47,12 @@ export type GenerateInput = {
 
 const TEMPLATE_DAYS = 30;
 const FIRST_DATA_ROW = 12;
-const ACTIVITY_COLUMN = 14; // N
+const PROJECT_COLUMN = 11; // K
+const PROJECT_CODE_COLUMN = 12; // L
+const AIP_COLUMN = 13; // M
+const APLIKASI_COLUMN = 14; // N
+const ACTIVITY_COLUMN = 15; // O
+const ACTIVITY_END_COLUMN = 18; // R
 const GRAY_FILL = "FFE7E6E6";
 const GRAY_FONT = "FF595959";
 const STATUS_COLUMN: Record<string, number> = {
@@ -100,9 +106,20 @@ function clearRowData(row: ExcelJS.Row) {
   for (let col = 6; col <= 10; col += 1) {
     row.getCell(col).value = null;
   }
-  for (let col = 13; col <= 17; col += 1) {
+  for (let col = APLIKASI_COLUMN; col <= ACTIVITY_END_COLUMN; col += 1) {
     row.getCell(col).value = null;
   }
+}
+
+/** Perkiraan jumlah baris teks untuk menentukan tinggi baris Excel. */
+function estimateLines(text: string | null | undefined, charsPerLine: number) {
+  if (!text) return 1;
+  return text
+    .split(/\r?\n/)
+    .reduce(
+      (total, part) => total + Math.max(1, Math.ceil(part.length / charsPerLine)),
+      0
+    );
 }
 
 function insertDataRows(ws: ExcelJS.Worksheet, count: number) {
@@ -111,7 +128,7 @@ function insertDataRows(ws: ExcelJS.Worksheet, count: number) {
     ws.spliceRows(FIRST_DATA_ROW + TEMPLATE_DAYS + index, 0, []);
     const target = ws.getRow(FIRST_DATA_ROW + TEMPLATE_DAYS + index);
     target.height = styleSource.height;
-    for (let col = 1; col <= 27; col += 1) {
+    for (let col = 1; col <= 28; col += 1) {
       target.getCell(col).style = styleSource.getCell(col).style;
     }
   }
@@ -285,7 +302,7 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   ws.name = sheetName(month);
 
   // 3. Header identitas.
-  ws.getCell("F2").value = profile.name;
+  ws.getCell("F2").value = profile.name ? `: ${profile.name}` : ": ";
   ws.getCell("F3").value = profile.npp ? `: ${profile.npp}` : ": ";
   ws.getCell("F4").value = profile.divisi ? `: ${profile.divisi}` : ": ";
   ws.getCell("F5").value = profile.departemen ? `: ${profile.departemen}` : ": ";
@@ -332,16 +349,25 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
       row.getCell(STATUS_COLUMN[status]).value = status;
     }
 
-    row.getCell(11).value = entry?.project ?? null; // K
-    row.getCell(12).value = entry?.projectCode ?? null; // L
-    row.getCell(13).value = entry?.aipFitur ?? null; // M
-    row.getCell(14).value = entry?.activity ?? null; // N
+    row.getCell(PROJECT_COLUMN).value = entry?.project ?? null; // K
+    row.getCell(PROJECT_CODE_COLUMN).value = entry?.projectCode ?? null; // L
+    row.getCell(AIP_COLUMN).value = entry?.aipFitur ?? null; // M
+    row.getCell(APLIKASI_COLUMN).value =
+      entry?.aplikasiTerdampak ?? null; // N
+    row.getCell(ACTIVITY_COLUMN).value = entry?.activity ?? null; // O
 
     const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
     if (!entry?.activity) {
       if (weekday === 6) row.getCell(ACTIVITY_COLUMN).value = "Sabtu";
       if (weekday === 0) row.getCell(ACTIVITY_COLUMN).value = "Minggu";
     }
+
+    // Tinggi baris mengikuti panjang teks agar tidak terpotong.
+    const lines = Math.max(
+      estimateLines(entry?.activity, 46),
+      estimateLines(entry?.aplikasiTerdampak, 18)
+    );
+    row.height = Math.max(14.4, lines * 14.4);
 
     // Kegiatan Sabtu/Minggu atau cuti diberi latar abu-abu.
     if (weekday === 0 || weekday === 6 || status === "C") {
@@ -353,19 +379,17 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   const summaryRow = findRowByText(ws, 5, "Jumlah") ?? lastDataRow + 1;
   const signRow = findRowByText(ws, 3, "Pemohon") ?? summaryRow + 3;
 
-  // 6. Rebuild seluruh merged cell di area data, rekap, dan tanda tangan.
+  // 6. Rebuild seluruh merged cell di area data dan tanda tangan (mengikuti
+  //    layout file contoh: Kegiatan O:R, kolom Aplikasi Terdampak N terpisah).
   clearMergesFromRow(ws, FIRST_DATA_ROW);
   for (let row = FIRST_DATA_ROW; row <= lastDataRow; row += 1) {
-    ws.mergeCells(`N${row}:Q${row}`);
+    ws.mergeCells(`O${row}:R${row}`);
   }
   const signatureRanges = [
     `C${signRow}:G${signRow}`,
     `H${signRow}:K${signRow}`,
     `L${signRow}:M${signRow}`,
-    `N${signRow}:P${signRow}`,
-    `C${signRow + 1}:G${signRow + 5}`,
-    `H${signRow + 1}:K${signRow + 5}`,
-    `L${signRow + 1}:M${signRow + 5}`,
+    `O${signRow}:Q${signRow}`,
   ];
   for (const range of signatureRanges) {
     ws.mergeCells(range);
@@ -375,7 +399,7 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     `C${namesRow}:G${namesRow}`,
     `H${namesRow}:K${namesRow}`,
     `L${namesRow}:M${namesRow}`,
-    `N${namesRow}:P${namesRow}`,
+    `O${namesRow}:Q${namesRow}`,
   ]) {
     ws.mergeCells(range);
   }
@@ -398,11 +422,13 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   }
 
   // 8. Nama pada blok tanda tangan.
-  ws.getRow(namesRow).getCell(3).value = profile.name;
-  ws.getRow(namesRow).getCell(8).value =
-    profile.examinerName || "Rizky dellireza";
-  ws.getRow(namesRow).getCell(12).value =
-    profile.approverName || "Markus Adrian Karjadi";
+  ws.getRow(namesRow).getCell(3).value = `Nama : ${profile.name}`;
+  ws.getRow(namesRow).getCell(8).value = `Nama : ${
+    profile.examinerName || "Rizky dellireza"
+  }`;
+  ws.getRow(namesRow).getCell(12).value = `Nama : ${
+    profile.approverName || "Markus Adrian Karjadi"
+  }`;
 
   // 8b. Beri latar abu-abu pada kegiatan Sabtu/Minggu/cuti.
   for (const rowNumber of grayActivityRows) {
@@ -417,6 +443,21 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
 
   // 8c. Tempel tanda tangan pengguna (cukup diunggah sekali di profil).
   applySignature(workbook, ws, profile.signatureImage);
+
+  // 8d. Pengaturan cetak mengikuti file contoh (A4 landscape, 1 halaman lebar).
+  ws.pageSetup.printArea = `A1:R${namesRow}`;
+  ws.pageSetup.printTitlesRow = "10:11";
+  ws.pageSetup.orientation = "landscape";
+  ws.pageSetup.paperSize = 9;
+  ws.pageSetup.fitToWidth = 1;
+  ws.pageSetup.fitToHeight = 0;
+  ws.pageSetup.scale = 55;
+  ws.views = ws.views.map((view) => ({
+    ...view,
+    activeCell: "A1",
+    zoomScale: 55,
+    zoomScaleNormal: 55,
+  }));
 
   // 9. Pastikan Excel menghitung ulang saat dibuka.
   const calc = workbook as unknown as {

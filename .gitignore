@@ -11,3 +11,6 @@ npm-debug.log*
 .pgdata-test
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# Dokumen contoh berisi data pribadi, jangan di-commit
+Example-document/

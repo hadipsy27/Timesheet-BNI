@@ -74,6 +74,7 @@ export const entrySchema = z.object({
   project: z.string().trim().max(200).optional().nullable(),
   projectCode: z.string().trim().max(100).optional().nullable(),
   aipFitur: z.string().trim().max(200).optional().nullable(),
+  aplikasiTerdampak: z.string().trim().max(200).optional().nullable(),
   activity: z.string().trim().max(500, "Kegiatan maksimal 500 karakter").optional().nullable(),
 });
 

@@ -91,6 +91,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           project: entry.project || null,
           projectCode: entry.projectCode || null,
           aipFitur: entry.aipFitur || null,
+          aplikasiTerdampak: entry.aplikasiTerdampak || null,
           activity: entry.activity || null,
         },
         update: {
@@ -100,6 +101,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           project: entry.project || null,
           projectCode: entry.projectCode || null,
           aipFitur: entry.aipFitur || null,
+          aplikasiTerdampak: entry.aplikasiTerdampak || null,
           activity: entry.activity || null,
         },
       });

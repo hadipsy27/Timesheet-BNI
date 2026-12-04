@@ -50,6 +50,7 @@ export default async function TimesheetPage({
             project: entry.project,
             projectCode: entry.projectCode,
             aipFitur: entry.aipFitur,
+            aplikasiTerdampak: entry.aplikasiTerdampak,
             activity: entry.activity,
           }))}
         />
