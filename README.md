@@ -9,8 +9,9 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 - Timesheet per periode (bulan + tahun), unik per pengguna.
 - Grid entri harian otomatis sesuai jumlah hari (28–31).
 - Auto-hitung total jam kerja dan rekap status H/C/I/S/L.
+- **Impor PDF DigiHC**: unggah laporan kehadiran DigiHC untuk mengisi otomatis jam masuk, jam pulang, dan status kehadiran (dengan pratinjau sebelum diterapkan).
 - Validasi status dan jam kerja.
-- Generate Excel **template-based**: layout, logo, tanda tangan, merged cell, dan pengaturan cetak (A4 landscape, skala 70%) tetap identik dengan template resmi.
+- Generate Excel **template-based**: layout, logo, tanda tangan, merged cell, dan pengaturan cetak (A4 landscape, skala 55%, fit 1 halaman lebar) mengikuti template resmi.
 - Nama file dan nama sheet otomatis mengikuti periode.
 - Data terisolasi per pengguna (tanpa admin).
 
@@ -24,6 +25,7 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 | ORM | Prisma |
 | Auth | Auth.js (NextAuth v5, credentials + JWT) |
 | Excel | ExcelJS (template-based) |
+| PDF | pdf-parse (impor laporan DigiHC) |
 | Database lokal | `embedded-postgres` (tanpa perlu install PostgreSQL) |
 
 ## Menjalankan
@@ -104,21 +106,25 @@ src/
 │     ├─ register/
 │     ├─ profile/
 │     ├─ auth/[...nextauth]/
-│     └─ timesheets/[id]/generate/
+│     ├─ timesheets/[id]/generate/
+│     └─ timesheets/[id]/parse-digihc/
 ├─ components/timesheet-editor.tsx
 └─ lib/
    ├─ excel/generate.ts           # pengisian template Excel
    ├─ excel/filename.ts           # penamaan file
+   ├─ digihc.ts                   # parser PDF laporan DigiHC
    ├─ dates.ts
    └─ validation.ts
-docs/template/Timesheet_Template.xlsx
+docs/template/sdd.xlsx
 prisma/schema.prisma
 scripts/                          # embedded PostgreSQL & dev runner
 ```
 
 ## Template Excel
 
-Template master ada di `docs/template/Timesheet_Template.xlsx` (salinan file contoh, sudah dibersihkan saat generate). Untuk mengganti format, timpa file tersebut dengan template baru yang struktur selnya sama, lalu sesuaikan `src/lib/excel/generate.ts` bila posisi sel berubah.
+Template master ada di `docs/template/sdd.xlsx` (layout mengikuti contoh timesheet resmi, datanya sudah dibersihkan). Untuk mengganti format, timpa file tersebut dengan template baru yang struktur selnya sama, lalu sesuaikan `src/lib/excel/generate.ts` bila posisi sel berubah.
+
+Script `node scripts/build-template.cjs` dapat dipakai untuk membuat ulang template bersih dari file contoh di `Example-document/` (folder ini tidak ikut di-commit karena berisi data pribadi).
 
 ## Catatan Implementasi
 

@@ -54,6 +54,23 @@ const STATUS_OPTIONS = [
   { value: "L", label: "L · Lembur" },
 ];
 
+type DigiHcPreviewRow = {
+  date: string;
+  day: number;
+  checkIn: string | null;
+  checkOut: string | null;
+  status: "H" | "C" | "I" | "S" | "L" | null;
+  rawStatus: string;
+};
+
+const PREVIEW_STATUS_LABEL: Record<string, string> = {
+  H: "Hadir",
+  C: "Cuti",
+  I: "Izin",
+  S: "Sakit",
+  L: "Lembur",
+};
+
 function buildRows(timesheet: Timesheet, entries: Entry[]): Row[] {
   const map = new Map(entries.map((entry) => [entry.date.slice(0, 10), entry]));
   const total = daysInMonth(timesheet.year, timesheet.month);
@@ -118,6 +135,9 @@ export default function TimesheetEditor({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [preview, setPreview] = useState<DigiHcPreviewRow[] | null>(null);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const summary = useMemo(() => {
     const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
@@ -156,6 +176,71 @@ export default function TimesheetEditor({
       return;
     }
     updateRow(row.day, { status: value });
+  }
+
+  async function onImportPdf(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setMessage(null);
+    setError(null);
+    setPreview(null);
+    setImportWarnings([]);
+    setImporting(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch(
+        `/api/timesheets/${timesheet.id}/parse-digihc`,
+        { method: "POST", body: form }
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error ?? "Gagal membaca PDF DigiHC.");
+        return;
+      }
+      setPreview(data.rows ?? []);
+      setImportWarnings(data.warnings ?? []);
+      if ((data.outside ?? 0) > 0) {
+        setImportWarnings((current) => [
+          ...current,
+          `${data.outside} baris di luar periode ${timesheet.month}/${timesheet.year} diabaikan.`,
+        ]);
+      }
+    } catch {
+      setError("Terjadi kesalahan saat membaca PDF.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function applyImport() {
+    if (!preview) return;
+    const applicable = preview.filter((row) => row.status !== null);
+    const byDate = new Map(applicable.map((row) => [row.date, row]));
+
+    setRows((current) =>
+      current.map((row) => {
+        const item = byDate.get(row.date);
+        if (!item || !item.status) return row;
+        if (item.status === "C" || item.status === "I" || item.status === "S") {
+          return { ...row, status: item.status, checkIn: "", checkOut: "" };
+        }
+        return {
+          ...row,
+          status: item.status,
+          checkIn: item.checkIn ?? row.checkIn,
+          checkOut: item.checkOut ?? row.checkOut,
+        };
+      })
+    );
+
+    setPreview(null);
+    setImportWarnings([]);
+    setMessage(
+      `Data DigiHC diterapkan ke ${applicable.length} tanggal. Klik Simpan untuk menyimpan perubahan.`
+    );
   }
 
   function payload() {
@@ -321,6 +406,20 @@ export default function TimesheetEditor({
           >
             {status === "FINAL" ? "Jadikan draft" : "Tandai final"}
           </button>
+          <label
+            className={`btn-secondary cursor-pointer ${
+              importing ? "pointer-events-none opacity-60" : ""
+            }`}
+          >
+            {importing ? "Membaca PDF..." : "Impor DigiHC"}
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={onImportPdf}
+              disabled={importing || saving || generating}
+            />
+          </label>
           <button
             type="button"
             className="btn-secondary"
@@ -357,6 +456,99 @@ export default function TimesheetEditor({
         <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </p>
+      ) : null}
+
+      {preview ? (
+        <div className="card mb-4 p-4">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Pratinjau Data DigiHC
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {preview.filter((row) => row.status !== null).length} tanggal akan
+                diisi. Tanggal berstatus libur (LIB) dilewati.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={applyImport}
+              >
+                Terapkan ke tabel
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setPreview(null);
+                  setImportWarnings([]);
+                }}
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+
+          {importWarnings.length > 0 ? (
+            <ul className="mt-3 list-disc space-y-1 rounded-lg bg-amber-50 px-5 py-3 text-xs text-amber-800">
+              {importWarnings.map((warning, index) => (
+                <li key={index}>{warning}</li>
+              ))}
+            </ul>
+          ) : null}
+
+          <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-slate-200">
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">
+                <tr>
+                  <th className="px-3 py-2">Tanggal</th>
+                  <th className="px-3 py-2">Masuk</th>
+                  <th className="px-3 py-2">Pulang</th>
+                  <th className="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.map((row) => (
+                  <tr
+                    key={row.date}
+                    className="border-t border-slate-100"
+                  >
+                    <td className="px-3 py-2 text-slate-700">
+                      {new Date(`${row.date}T00:00:00.000Z`).toLocaleDateString(
+                        "id-ID",
+                        {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          timeZone: "UTC",
+                        }
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-slate-700">
+                      {row.checkIn ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-slate-700">
+                      {row.checkOut ?? "—"}
+                    </td>
+                    <td className="px-3 py-2">
+                      {row.status ? (
+                        <span className="badge bg-brand-50 text-brand-700">
+                          {row.status} · {PREVIEW_STATUS_LABEL[row.status]}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          Libur ({row.rawStatus || "—"})
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : null}
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
