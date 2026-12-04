@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import AppHeader from "@/components/app-header";
 import CreateTimesheetForm from "@/components/create-timesheet-form";
 import { MONTH_NAMES_ID, periodLabel } from "@/lib/dates";
+import { TIMESHEET_TEMPLATES } from "@/lib/templates";
 
 export const metadata: Metadata = { title: "Timesheet — Timesheet App" };
 
@@ -156,7 +157,10 @@ export default async function DashboardPage() {
               <p className="mb-4 text-sm text-slate-500">
                 Satu periode hanya bisa dibuat sekali.
               </p>
-              <CreateTimesheetForm />
+              <CreateTimesheetForm
+                templates={TIMESHEET_TEMPLATES}
+                defaultTemplate={user.defaultTemplate}
+              />
             </div>
           </aside>
         </div>

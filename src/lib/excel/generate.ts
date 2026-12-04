@@ -8,6 +8,11 @@ import {
   timeToFraction,
   daysInMonth,
 } from "@/lib/dates";
+import {
+  TIMESHEET_TEMPLATES,
+  getTemplate,
+  resolveTemplateId,
+} from "@/lib/templates";
 
 export type GenerateProfile = {
   name: string;
@@ -15,6 +20,7 @@ export type GenerateProfile = {
   divisi?: string | null;
   departemen?: string | null;
   kelompok?: string | null;
+  signatureImage?: string | null;
 };
 
 export type GenerateEntry = {
@@ -32,11 +38,15 @@ export type GenerateInput = {
   profile: GenerateProfile;
   month: number;
   year: number;
+  templateId?: string | null;
   entries: GenerateEntry[];
 };
 
 const TEMPLATE_DAYS = 30;
 const FIRST_DATA_ROW = 12;
+const ACTIVITY_COLUMN = 14; // N
+const GRAY_FILL = "FFE7E6E6";
+const GRAY_FONT = "FF595959";
 const STATUS_COLUMN: Record<string, number> = {
   H: 6, // F
   C: 7, // G
@@ -45,9 +55,12 @@ const STATUS_COLUMN: Record<string, number> = {
   L: 10, // J
 };
 
-function templatePath(): string {
-  return path.join(process.cwd(), "docs", "template", "Timesheet_Template.xlsx");
+function templatePath(id?: string | null): string {
+  const template =
+    getTemplate(resolveTemplateId(id)) ?? TIMESHEET_TEMPLATES[0];
+  return path.join(process.cwd(), "docs", "template", template.fileName);
 }
+
 
 type InternalWorksheet = ExcelJS.Worksheet & {
   _merges?: Record<string, unknown>;
@@ -119,8 +132,115 @@ function shiftImages(ws: ExcelJS.Worksheet, delta: number) {
   }
 }
 
+type WorksheetMedia = { type?: string; imageId?: number };
+
+type WorksheetWithMedia = ExcelJS.Worksheet & {
+  _media?: WorksheetMedia[];
+};
+
+type WorkbookWithMedia = ExcelJS.Workbook & {
+  media: Array<{ buffer?: Buffer; extension?: string; name?: string }>;
+};
+
+type TemplateImage = { imageId: string; range: unknown };
+
+type ParsedSignature = {
+  buffer: Buffer;
+  extension: "png" | "jpeg";
+};
+
+function parseSignature(dataUrl: string): ParsedSignature | null {
+  const match = /^data:image\/(png|jpe?g);base64,([\s\S]+)$/i.exec(
+    dataUrl.trim()
+  );
+  if (!match) return null;
+  const buffer = Buffer.from(match[2], "base64");
+  if (buffer.length === 0) return null;
+  return {
+    buffer,
+    extension: match[1].toLowerCase() === "png" ? "png" : "jpeg",
+  };
+}
+
+function isSignatureImage(image: {
+  range: unknown;
+}): boolean {
+  const range = image.range as { tl?: { nativeRow?: number } } | undefined;
+  return (range?.tl?.nativeRow ?? 0) >= FIRST_DATA_ROW;
+}
+
+/**
+ * Menghapus gambar tanda tangan bawaan template beserta media-nya, agar tanda
+ * tangan contoh tidak ikut terbawa ke file pengguna.
+ */
+function removeSignatureImages(
+  workbook: ExcelJS.Workbook,
+  ws: ExcelJS.Worksheet,
+  images: TemplateImage[]
+) {
+  if (images.length === 0) return;
+
+  const internal = ws as WorksheetWithMedia;
+  const media = (workbook as WorkbookWithMedia).media;
+  const selected = new Set<WorksheetMedia>(
+    images as unknown as WorksheetMedia[]
+  );
+  internal._media = (internal._media ?? []).filter(
+    (medium) => !selected.has(medium)
+  );
+
+  const ids = Array.from(
+    new Set(images.map((image) => Number(image.imageId)))
+  ).sort((a, b) => b - a);
+
+  for (const id of ids) {
+    if (!Number.isFinite(id) || id < 0 || id >= media.length) continue;
+    media.splice(id, 1);
+
+    // imageId adalah indeks media; geser referensi gambar setelahnya.
+    for (const sheet of workbook.worksheets) {
+      for (const other of sheet.getImages()) {
+        const value = Number(other.imageId);
+        if (value > id) {
+          (other as unknown as { imageId: number }).imageId = value - 1;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Menempelkan tanda tangan pengguna pada placeholder tanda tangan template.
+ * Bila pengguna belum mengunggah tanda tangan, placeholder dihapus.
+ */
+function applySignature(
+  workbook: ExcelJS.Workbook,
+  ws: ExcelJS.Worksheet,
+  signatureImage?: string | null
+) {
+  const signatureImages = ws.getImages().filter(isSignatureImage);
+  if (signatureImages.length === 0) return;
+
+  const parsed = signatureImage ? parseSignature(signatureImage) : null;
+  if (!parsed) {
+    removeSignatureImages(workbook, ws, signatureImages);
+    return;
+  }
+
+  const [target, ...rest] = signatureImages;
+  const media = (workbook as WorkbookWithMedia).media[Number(target.imageId)];
+  if (media) {
+    media.buffer = parsed.buffer;
+    media.extension = parsed.extension;
+    media.name = "signature";
+  }
+
+  if (rest.length > 0) removeSignatureImages(workbook, ws, rest);
+}
+
+
 export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
-  const { profile, month, year, entries } = input;
+  const { profile, month, year, templateId, entries } = input;
   const totalDays = daysInMonth(year, month);
   const entryMap = new Map<string, GenerateEntry>();
   for (const entry of entries) {
@@ -132,7 +252,7 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   }
 
   const workbook = new ExcelJS.Workbook();
-  const buffer = await fs.readFile(templatePath());
+  const buffer = await fs.readFile(templatePath(templateId));
   await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
   const ws = workbook.worksheets[0];
   if (!ws) throw new Error("Template tidak memiliki worksheet");
@@ -172,6 +292,7 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
 
   // 4. Isi data harian.
   const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
+  const grayActivityRows = new Set<number>();
   for (let day = 1; day <= totalDays; day += 1) {
     const rowNumber = FIRST_DATA_ROW + day - 1;
     const row = ws.getRow(rowNumber);
@@ -214,10 +335,15 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     row.getCell(13).value = entry?.aipFitur ?? null; // M
     row.getCell(14).value = entry?.activity ?? null; // N
 
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
     if (!entry?.activity) {
-      const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-      if (weekday === 6) row.getCell(14).value = "Sabtu";
-      if (weekday === 0) row.getCell(14).value = "Minggu";
+      if (weekday === 6) row.getCell(ACTIVITY_COLUMN).value = "Sabtu";
+      if (weekday === 0) row.getCell(ACTIVITY_COLUMN).value = "Minggu";
+    }
+
+    // Kegiatan Sabtu/Minggu atau cuti diberi latar abu-abu.
+    if (weekday === 0 || weekday === 6 || status === "C") {
+      grayActivityRows.add(rowNumber);
     }
   }
 
@@ -275,6 +401,20 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     process.env.EXAMINER_NAME || "Rizky dellireza";
   ws.getRow(namesRow).getCell(12).value =
     process.env.APPROVER_NAME || " Markus Adrian Karjadi";
+
+  // 8b. Beri latar abu-abu pada kegiatan Sabtu/Minggu/cuti.
+  for (const rowNumber of grayActivityRows) {
+    const cell = ws.getRow(rowNumber).getCell(ACTIVITY_COLUMN);
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: GRAY_FILL },
+    };
+    cell.font = { ...(cell.font ?? {}), color: { argb: GRAY_FONT } };
+  }
+
+  // 8c. Tempel tanda tangan pengguna (cukup diunggah sekali di profil).
+  applySignature(workbook, ws, profile.signatureImage);
 
   // 9. Pastikan Excel menghitung ulang saat dibuka.
   const calc = workbook as unknown as {

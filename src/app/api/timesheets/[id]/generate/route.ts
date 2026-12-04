@@ -28,9 +28,11 @@ export async function POST(_request: Request, context: RouteContext) {
         divisi: timesheet.user.divisi,
         departemen: timesheet.user.departemen,
         kelompok: timesheet.user.kelompok,
+        signatureImage: timesheet.user.signatureImage,
       },
       month: timesheet.month,
       year: timesheet.year,
+      templateId: timesheet.template,
       entries: timesheet.entries,
     });
 

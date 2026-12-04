@@ -20,6 +20,7 @@ export default async function ProfilePage() {
       divisi: true,
       departemen: true,
       kelompok: true,
+      signatureImage: true,
     },
   });
   if (!user) redirect("/login");

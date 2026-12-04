@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { timesheetUpdateSchema } from "@/lib/validation";
 import { firstIssue, jsonError, jsonOk } from "@/lib/api";
+import { getTemplate } from "@/lib/templates";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -35,6 +36,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   const parsed = timesheetUpdateSchema.safeParse(body);
   if (!parsed.success) return jsonError(firstIssue(parsed.error), 422);
 
+  if (parsed.data.template && !getTemplate(parsed.data.template)) {
+    return jsonError("Template tidak dikenal.", 422);
+  }
+
   const prefix = `${timesheet.year}-${String(timesheet.month).padStart(2, "0")}`;
   const entries = parsed.data.entries ?? [];
 
@@ -63,6 +68,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       where: { id: timesheet.id },
       data: {
         code: parsed.data.code ?? timesheet.code,
+        template: parsed.data.template ?? timesheet.template,
         status: parsed.data.status ?? timesheet.status,
       },
     }),

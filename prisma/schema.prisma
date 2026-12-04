@@ -8,17 +8,19 @@ datasource db {
 }
 
 model User {
-  id           String      @id @default(cuid())
-  email        String      @unique
-  passwordHash String
-  name         String
-  npp          String?
-  divisi       String?
-  departemen   String?
-  kelompok     String?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  timesheets   Timesheet[]
+  id              String      @id @default(cuid())
+  email           String      @unique
+  passwordHash    String
+  name            String
+  npp             String?
+  divisi          String?
+  departemen      String?
+  kelompok        String?
+  defaultTemplate String      @default("sdd")
+  signatureImage  String?     @db.Text
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  timesheets      Timesheet[]
 }
 
 model Timesheet {
@@ -27,6 +29,7 @@ model Timesheet {
   month     Int
   year      Int
   code      String
+  template  String           @default("sdd")
   status    String           @default("DRAFT")
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt

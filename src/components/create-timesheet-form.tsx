@@ -3,13 +3,21 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MONTH_NAMES_ID } from "@/lib/dates";
+import type { TimesheetTemplate } from "@/lib/templates";
 
-export default function CreateTimesheetForm() {
+export default function CreateTimesheetForm({
+  templates,
+  defaultTemplate,
+}: {
+  templates: TimesheetTemplate[];
+  defaultTemplate: string;
+}) {
   const router = useRouter();
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const [code, setCode] = useState("SDD");
+  const [template, setTemplate] = useState(defaultTemplate);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -23,7 +31,7 @@ export default function CreateTimesheetForm() {
       const response = await fetch("/api/timesheets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month, year, code }),
+        body: JSON.stringify({ month, year, code, template }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -81,6 +89,23 @@ export default function CreateTimesheetForm() {
             ))}
           </select>
         </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="template">
+          Template
+        </label>
+        <select
+          id="template"
+          className="input"
+          value={template}
+          onChange={(event) => setTemplate(event.target.value)}
+        >
+          {templates.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label className="label" htmlFor="code">

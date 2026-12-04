@@ -15,6 +15,19 @@ export const profileSchema = z.object({
   divisi: z.string().trim().max(50).optional().nullable(),
   departemen: z.string().trim().max(50).optional().nullable(),
   kelompok: z.string().trim().max(50).optional().nullable(),
+  signatureImage: z
+    .string()
+    .max(2_500_000, "Ukuran tanda tangan terlalu besar")
+    .refine(
+      (value) => value === "" || /^data:image\/(png|jpe?g);base64,/i.test(value),
+      "Format tanda tangan harus PNG atau JPG"
+    )
+    .optional()
+    .nullable(),
+});
+
+export const preferencesSchema = z.object({
+  defaultTemplate: z.string().trim().min(1, "Template wajib dipilih").max(50),
 });
 
 export const timesheetCreateSchema = z.object({
@@ -25,6 +38,7 @@ export const timesheetCreateSchema = z.object({
     .trim()
     .min(1, "Kode wajib diisi")
     .max(30, "Kode terlalu panjang"),
+  template: z.string().trim().max(50).optional(),
 });
 
 const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -53,6 +67,7 @@ export const entrySchema = z.object({
 
 export const timesheetUpdateSchema = z.object({
   code: z.string().trim().min(1).max(30).optional(),
+  template: z.string().trim().max(50).optional(),
   status: z.enum(["DRAFT", "FINAL"]).optional(),
   entries: z.array(entrySchema).max(31).optional(),
 });

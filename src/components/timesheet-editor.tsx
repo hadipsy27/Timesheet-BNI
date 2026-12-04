@@ -8,6 +8,7 @@ import {
   minutesBetween,
   periodLabel,
 } from "@/lib/dates";
+import type { TimesheetTemplate } from "@/lib/templates";
 
 type Entry = {
   date: string;
@@ -25,6 +26,7 @@ type Timesheet = {
   month: number;
   year: number;
   code: string;
+  template: string;
   status: string;
 };
 
@@ -93,10 +95,12 @@ function formatDateParts(year: number, month: number, day: number) {
 
 export default function TimesheetEditor({
   userName,
+  templates,
   timesheet,
   initialEntries,
 }: {
   userName: string;
+  templates: TimesheetTemplate[];
   timesheet: Timesheet;
   initialEntries: Entry[];
 }) {
@@ -105,6 +109,7 @@ export default function TimesheetEditor({
     buildRows(timesheet, initialEntries)
   );
   const [code, setCode] = useState(timesheet.code);
+  const [template, setTemplate] = useState(timesheet.template);
   const [status, setStatus] = useState(timesheet.status);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +158,7 @@ export default function TimesheetEditor({
   function payload() {
     return {
       code,
+      template,
       status,
       entries: rows.map((row) => ({
         date: row.date,
@@ -275,6 +281,23 @@ export default function TimesheetEditor({
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label className="label" htmlFor="template">
+              Template
+            </label>
+            <select
+              id="template"
+              className="input w-36"
+              value={template}
+              onChange={(event) => setTemplate(event.target.value)}
+            >
+              {templates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="label" htmlFor="code">
               Kode

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import AppHeader from "@/components/app-header";
 import TimesheetEditor from "@/components/timesheet-editor";
 import { dateKey } from "@/lib/dates";
+import { TIMESHEET_TEMPLATES } from "@/lib/templates";
 
 export const metadata: Metadata = { title: "Editor Timesheet — Timesheet App" };
 
@@ -32,11 +33,13 @@ export default async function TimesheetPage({
       <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6">
         <TimesheetEditor
           userName={timesheet.user.name}
+          templates={TIMESHEET_TEMPLATES}
           timesheet={{
             id: timesheet.id,
             month: timesheet.month,
             year: timesheet.year,
             code: timesheet.code,
+            template: timesheet.template,
             status: timesheet.status,
           }}
           initialEntries={timesheet.entries.map((entry) => ({

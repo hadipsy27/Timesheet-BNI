@@ -17,6 +17,7 @@ export async function GET() {
       divisi: true,
       departemen: true,
       kelompok: true,
+      signatureImage: true,
     },
   });
   if (!user) return jsonError("User tidak ditemukan", 404);
@@ -39,6 +40,9 @@ export async function PATCH(request: Request) {
       divisi: parsed.data.divisi || null,
       departemen: parsed.data.departemen || null,
       kelompok: parsed.data.kelompok || null,
+      ...(parsed.data.signatureImage !== undefined
+        ? { signatureImage: parsed.data.signatureImage || null }
+        : {}),
     },
     select: {
       id: true,
@@ -48,6 +52,7 @@ export async function PATCH(request: Request) {
       divisi: true,
       departemen: true,
       kelompok: true,
+      signatureImage: true,
     },
   });
   return jsonOk({ user });
