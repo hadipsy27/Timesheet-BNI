@@ -326,8 +326,23 @@ type SignatureRange = {
 const EMU_PER_PIXEL = 9525;
 const DEFAULT_COLUMN_WIDTH = 8.43;
 const DEFAULT_ROW_HEIGHT = 15;
-/** Porsi area tanda tangan yang dipakai gambar (sisanya jadi margin). */
-const SIGNATURE_SCALE = 0.75;
+const CM_PER_INCH = 2.54;
+const PX_PER_INCH = 96;
+
+/** Ukuran gambar tanda tangan pada Excel (cm). */
+const SIGNATURE_WIDTH_CM = 3.02;
+const SIGNATURE_HEIGHT_CM = 2.57;
+
+type SignatureArea = {
+  topRow: number;
+  bottomRow: number;
+  leftColumn: number;
+  rightColumn: number;
+};
+
+function cmToEmu(cm: number) {
+  return Math.round((cm / CM_PER_INCH) * PX_PER_INCH) * EMU_PER_PIXEL;
+}
 
 function columnEmu(ws: ExcelJS.Worksheet, index: number) {
   const column = ws.getColumn(index + 1);
@@ -363,81 +378,35 @@ function emuToCell(emu: number, size: (index: number) => number) {
   return { index, offset: remaining };
 }
 
-/** Membaca dimensi gambar PNG/JPEG untuk menjaga rasio aslinya. */
-function imageSize(buffer: Buffer, extension: "png" | "jpeg") {
-  if (extension === "png" && buffer.length >= 24) {
-    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
-  }
-  if (extension === "jpeg") {
-    let offset = 2;
-    while (offset + 9 < buffer.length) {
-      if (buffer[offset] !== 0xff) {
-        offset += 1;
-        continue;
-      }
-      const marker = buffer[offset + 1];
-      const isSof =
-        marker >= 0xc0 &&
-        marker <= 0xcf &&
-        marker !== 0xc4 &&
-        marker !== 0xc8 &&
-        marker !== 0xcc;
-      if (isSof) {
-        return {
-          width: buffer.readUInt16BE(offset + 7),
-          height: buffer.readUInt16BE(offset + 5),
-        };
-      }
-      const length = buffer.readUInt16BE(offset + 2);
-      if (length <= 0) break;
-      offset += 2 + length;
-    }
-  }
-  return null;
-}
-
 /**
- * Menempatkan gambar tanda tangan di tengah blok Pemohon dengan ukuran lebih
- * kecil dan rasio asli terjaga.
+ * Menempatkan gambar tanda tangan di tengah blok Pemohon dengan ukuran tetap
+ * 3,02 cm x 2,57 cm.
  */
 function placeSignatureImage(
   ws: ExcelJS.Worksheet,
   rangeValue: unknown,
-  buffer: Buffer,
-  extension: "png" | "jpeg"
+  area: SignatureArea
 ) {
   const range = rangeValue as SignatureRange;
   const tl = range.tl;
-  const br = range.br;
-  if (!tl || !br) return;
+  if (!tl) return;
 
   const colSize = (index: number) => columnEmu(ws, index);
   const rowSize = (index: number) => rowEmu(ws, index);
 
-  const left = offsetEmu(colSize, tl.nativeCol) + tl.nativeColOff;
-  const top = offsetEmu(rowSize, tl.nativeRow) + tl.nativeRowOff;
-  const right = offsetEmu(colSize, br.nativeCol) + br.nativeColOff;
-  const bottom = offsetEmu(rowSize, br.nativeRow) + br.nativeRowOff;
+  const left = offsetEmu(colSize, area.leftColumn - 1);
+  const top = offsetEmu(rowSize, area.topRow - 1);
+  const right = offsetEmu(colSize, area.rightColumn);
+  const bottom = offsetEmu(rowSize, area.bottomRow);
   const boxWidth = right - left;
   const boxHeight = bottom - top;
   if (boxWidth <= 0 || boxHeight <= 0) return;
 
-  const size = imageSize(buffer, extension);
-  const scale = size
-    ? Math.min(
-        (boxWidth * SIGNATURE_SCALE) / (size.width * EMU_PER_PIXEL),
-        (boxHeight * SIGNATURE_SCALE) / (size.height * EMU_PER_PIXEL)
-      )
-    : SIGNATURE_SCALE;
-  const width = size
-    ? size.width * EMU_PER_PIXEL * scale
-    : boxWidth * SIGNATURE_SCALE;
-  const height = size
-    ? size.height * EMU_PER_PIXEL * scale
-    : boxHeight * SIGNATURE_SCALE;
+  const width = cmToEmu(SIGNATURE_WIDTH_CM);
+  const height = cmToEmu(SIGNATURE_HEIGHT_CM);
 
-  const targetLeft = left + Math.max(0, (boxWidth - width) / 2);
-  const targetTop = top + Math.max(0, (boxHeight - height) / 2);
+  const targetLeft = left + (boxWidth - width) / 2;
+  const targetTop = top + (boxHeight - height) / 2;
   const col = emuToCell(targetLeft, colSize);
   const row = emuToCell(targetTop, rowSize);
 
@@ -462,13 +431,14 @@ function placeSignatureImage(
 function applySignature(
   workbook: ExcelJS.Workbook,
   ws: ExcelJS.Worksheet,
-  signatureImage?: string | null
+  signatureImage?: string | null,
+  area?: SignatureArea
 ) {
   const signatureImages = ws.getImages().filter(isSignatureImage);
   if (signatureImages.length === 0) return;
 
   const parsed = signatureImage ? parseSignature(signatureImage) : null;
-  if (!parsed) {
+  if (!parsed || !area) {
     removeSignatureImages(workbook, ws, signatureImages);
     return;
   }
@@ -481,7 +451,7 @@ function applySignature(
     media.name = "signature";
   }
 
-  placeSignatureImage(ws, target.range, parsed.buffer, parsed.extension);
+  placeSignatureImage(ws, target.range, area);
 
   if (rest.length > 0) removeSignatureImages(workbook, ws, rest);
 }
@@ -757,7 +727,12 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   }
 
   // 8c. Tempel tanda tangan pengguna (cukup diunggah sekali di profil).
-  applySignature(workbook, ws, profile.signatureImage);
+  applySignature(workbook, ws, profile.signatureImage, {
+    topRow: signRow + 1,
+    bottomRow: namesRow - 1,
+    leftColumn: 3, // C
+    rightColumn: 7, // G
+  });
 
   // 8d. Pengaturan cetak mengikuti file contoh (A4 landscape, 1 halaman lebar).
   ws.pageSetup.printArea = `A1:R${namesRow}`;
