@@ -309,6 +309,152 @@ function removeSignatureImages(
   }
 }
 
+type SignatureAnchor = {
+  nativeCol: number;
+  nativeColOff: number;
+  nativeRow: number;
+  nativeRowOff: number;
+};
+
+type SignatureRange = {
+  tl: SignatureAnchor;
+  br?: SignatureAnchor;
+  ext?: { width: number; height: number };
+  editAs?: string;
+};
+
+const EMU_PER_PIXEL = 9525;
+const DEFAULT_COLUMN_WIDTH = 8.43;
+const DEFAULT_ROW_HEIGHT = 15;
+/** Porsi area tanda tangan yang dipakai gambar (sisanya jadi margin). */
+const SIGNATURE_SCALE = 0.75;
+
+function columnEmu(ws: ExcelJS.Worksheet, index: number) {
+  const column = ws.getColumn(index + 1);
+  const width = column.isCustomWidth
+    ? column.width ?? DEFAULT_COLUMN_WIDTH
+    : DEFAULT_COLUMN_WIDTH;
+  // Lebar kolom Excel (karakter) -> piksel -> EMU.
+  return Math.round(width * 7 + 5) * EMU_PER_PIXEL;
+}
+
+function rowEmu(ws: ExcelJS.Worksheet, index: number) {
+  const row = ws.getRow(index + 1);
+  const height = row.height ?? DEFAULT_ROW_HEIGHT;
+  // Tinggi baris (poin) -> piksel -> EMU.
+  return Math.round((height * 96) / 72) * EMU_PER_PIXEL;
+}
+
+function offsetEmu(size: (index: number) => number, count: number) {
+  let total = 0;
+  for (let index = 0; index < count; index += 1) total += size(index);
+  return total;
+}
+
+function emuToCell(emu: number, size: (index: number) => number) {
+  let remaining = Math.max(0, Math.round(emu));
+  let index = 0;
+  while (index < 16_000) {
+    const current = size(index);
+    if (remaining < current) return { index, offset: remaining };
+    remaining -= current;
+    index += 1;
+  }
+  return { index, offset: remaining };
+}
+
+/** Membaca dimensi gambar PNG/JPEG untuk menjaga rasio aslinya. */
+function imageSize(buffer: Buffer, extension: "png" | "jpeg") {
+  if (extension === "png" && buffer.length >= 24) {
+    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+  }
+  if (extension === "jpeg") {
+    let offset = 2;
+    while (offset + 9 < buffer.length) {
+      if (buffer[offset] !== 0xff) {
+        offset += 1;
+        continue;
+      }
+      const marker = buffer[offset + 1];
+      const isSof =
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc;
+      if (isSof) {
+        return {
+          width: buffer.readUInt16BE(offset + 7),
+          height: buffer.readUInt16BE(offset + 5),
+        };
+      }
+      const length = buffer.readUInt16BE(offset + 2);
+      if (length <= 0) break;
+      offset += 2 + length;
+    }
+  }
+  return null;
+}
+
+/**
+ * Menempatkan gambar tanda tangan di tengah blok Pemohon dengan ukuran lebih
+ * kecil dan rasio asli terjaga.
+ */
+function placeSignatureImage(
+  ws: ExcelJS.Worksheet,
+  rangeValue: unknown,
+  buffer: Buffer,
+  extension: "png" | "jpeg"
+) {
+  const range = rangeValue as SignatureRange;
+  const tl = range.tl;
+  const br = range.br;
+  if (!tl || !br) return;
+
+  const colSize = (index: number) => columnEmu(ws, index);
+  const rowSize = (index: number) => rowEmu(ws, index);
+
+  const left = offsetEmu(colSize, tl.nativeCol) + tl.nativeColOff;
+  const top = offsetEmu(rowSize, tl.nativeRow) + tl.nativeRowOff;
+  const right = offsetEmu(colSize, br.nativeCol) + br.nativeColOff;
+  const bottom = offsetEmu(rowSize, br.nativeRow) + br.nativeRowOff;
+  const boxWidth = right - left;
+  const boxHeight = bottom - top;
+  if (boxWidth <= 0 || boxHeight <= 0) return;
+
+  const size = imageSize(buffer, extension);
+  const scale = size
+    ? Math.min(
+        (boxWidth * SIGNATURE_SCALE) / (size.width * EMU_PER_PIXEL),
+        (boxHeight * SIGNATURE_SCALE) / (size.height * EMU_PER_PIXEL)
+      )
+    : SIGNATURE_SCALE;
+  const width = size
+    ? size.width * EMU_PER_PIXEL * scale
+    : boxWidth * SIGNATURE_SCALE;
+  const height = size
+    ? size.height * EMU_PER_PIXEL * scale
+    : boxHeight * SIGNATURE_SCALE;
+
+  const targetLeft = left + Math.max(0, (boxWidth - width) / 2);
+  const targetTop = top + Math.max(0, (boxHeight - height) / 2);
+  const col = emuToCell(targetLeft, colSize);
+  const row = emuToCell(targetTop, rowSize);
+
+  tl.nativeCol = col.index;
+  tl.nativeColOff = col.offset;
+  tl.nativeRow = row.index;
+  tl.nativeRowOff = row.offset;
+
+  // Ukuran eksplisit (piksel) agar gambar tidak ikut melar mengikuti sel.
+  delete range.br;
+  range.ext = {
+    width: Math.max(1, Math.round(width / EMU_PER_PIXEL)),
+    height: Math.max(1, Math.round(height / EMU_PER_PIXEL)),
+  };
+  range.editAs = "oneCell";
+}
+
 /**
  * Menempelkan tanda tangan pengguna pada placeholder tanda tangan template.
  * Bila pengguna belum mengunggah tanda tangan, placeholder dihapus.
@@ -334,6 +480,8 @@ function applySignature(
     media.extension = parsed.extension;
     media.name = "signature";
   }
+
+  placeSignatureImage(ws, target.range, parsed.buffer, parsed.extension);
 
   if (rest.length > 0) removeSignatureImages(workbook, ws, rest);
 }
@@ -466,8 +614,13 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     row.getCell(ACTIVITY_COLUMN).value = entry?.activity ?? null; // O
 
     if (!entry?.activity) {
-      if (weekday === 6) row.getCell(ACTIVITY_COLUMN).value = "Sabtu";
-      if (weekday === 0) row.getCell(ACTIVITY_COLUMN).value = "Minggu";
+      if (isWeekend && effectiveStatuses.includes("L")) {
+        row.getCell(ACTIVITY_COLUMN).value = "Lembur";
+      } else if (weekday === 6) {
+        row.getCell(ACTIVITY_COLUMN).value = "Sabtu";
+      } else if (weekday === 0) {
+        row.getCell(ACTIVITY_COLUMN).value = "Minggu";
+      }
     }
 
     // Tinggi baris mengikuti panjang teks agar tidak terpotong.
