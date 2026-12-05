@@ -78,12 +78,20 @@ type InternalWorksheet = ExcelJS.Worksheet & {
   _unMergeMaster?: (master: ExcelJS.Cell) => void;
 };
 
+function cellHasValue(cell: ExcelJS.Cell): boolean {
+  const value = cell.value;
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (typeof value === "object" && "formula" in value) return true;
+  return true;
+}
+
 /**
- * Menegaskan border tipis penuh pada seluruh area tabel. Pada sel gabungan,
- * ExcelJS memakai satu style bersama, sehingga semua sisi ikut tergambar
- * sebagai kotak luar rentang merge.
+ * Menegaskan border tipis penuh pada baris yang berisi data, dan membersihkan
+ * border pada baris kosong. Dengan begitu hanya bagian timesheet yang terisi
+ * yang tampil ber-border.
  */
-function applyTableBorders(
+function applyBordersToUsedRows(
   ws: ExcelJS.Worksheet,
   topRow: number,
   bottomRow: number,
@@ -92,12 +100,28 @@ function applyTableBorders(
 ) {
   for (let row = topRow; row <= bottomRow; row += 1) {
     const sheetRow = ws.getRow(row);
+    let hasValue = false;
     for (let column = leftColumn; column <= rightColumn; column += 1) {
-      sheetRow.getCell(column).border = {
-        top: { style: "thin" },
-        bottom: { style: "thin" },
-        left: { style: "thin" },
-        right: { style: "thin" },
+      if (cellHasValue(sheetRow.getCell(column))) {
+        hasValue = true;
+        break;
+      }
+    }
+
+    for (let column = leftColumn; column <= rightColumn; column += 1) {
+      const cell = sheetRow.getCell(column);
+      // Ganti objek style (bukan memutasi) agar style yang dipakai bersama
+      // antar baris tidak ikut berubah.
+      cell.style = {
+        ...(cell.style ?? {}),
+        border: hasValue
+          ? {
+              top: { style: "thin" },
+              bottom: { style: "thin" },
+              left: { style: "thin" },
+              right: { style: "thin" },
+            }
+          : undefined,
       };
     }
   }
@@ -432,15 +456,8 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     ws.mergeCells(range);
   }
 
-  // 6b. Pastikan seluruh area tabel (header, data, rekap, tanda tangan)
-  //     memiliki border penuh, termasuk sel hasil merge.
-  applyTableBorders(
-    ws,
-    10,
-    namesRow,
-    1,
-    ACTIVITY_END_COLUMN
-  );
+  // 6b. Rekap dan tanda tangan diisi terlebih dahulu; border diterapkan
+  //     setelah semua nilai ada (lihat langkah 8a).
 
   // 7. Nilai rekap.
   ws.getCell(`E${summaryRow}`).value = "Jumlah";
@@ -467,6 +484,10 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   ws.getRow(namesRow).getCell(12).value = `Nama : ${
     profile.approverName || "Markus Adrian Karjadi"
   }`;
+
+  // 8a. Border penuh hanya untuk baris timesheet yang berisi data. Baris
+  //     kosong (termasuk ruang kosong tanda tangan) dibersihkan bordernya.
+  applyBordersToUsedRows(ws, 10, namesRow, 1, ACTIVITY_END_COLUMN);
 
   // 8b. Beri latar abu-abu pada kegiatan Sabtu/Minggu/cuti.
   for (const rowNumber of grayActivityRows) {
