@@ -141,17 +141,33 @@ export async function parseDigiHcPdf(
 
           const rawStatus = normalizeCell(cells[statusIndex]);
           const mapped = mapStatus(rawStatus);
-          if (!mapped.known) {
+
+          const inTime = normalizeTime(cells[inIndex]);
+          const outTime = normalizeTime(cells[outIndex]);
+          const hasClock = Boolean(inTime || outTime);
+          const weekday = new Date(
+            Date.UTC(parsedDate.year, parsedDate.month - 1, parsedDate.day)
+          ).getUTCDay();
+          const isWeekend = weekday === 0 || weekday === 6;
+
+          // Masuk pada Sabtu/Minggu dihitung lembur, bukan hadir. Jam masuk dan
+          // pulang tetap dipertahankan meskipun kode PDF-nya LIB.
+          let status = mapped.status;
+          if (isWeekend && hasClock) {
+            status = "L";
+          }
+
+          if (!mapped.known && !(isWeekend && hasClock)) {
             warnings.push(
               `Status "${rawStatus}" pada ${parsedDate.date} tidak dikenali dan dilewati.`
             );
           }
 
-          const keepTimes = mapped.status === "H" || mapped.status === "L";
-          const checkIn = keepTimes ? normalizeTime(cells[inIndex]) : null;
-          const checkOut = keepTimes ? normalizeTime(cells[outIndex]) : null;
+          const keepTimes = status === "H" || status === "L";
+          const checkIn = keepTimes ? inTime : null;
+          const checkOut = keepTimes ? outTime : null;
 
-          if (mapped.status === "H" && !checkOut) {
+          if (status === "H" && !checkOut) {
             warnings.push(
               `${parsedDate.date}: jam pulang tidak tercatat di PDF, isi manual bila perlu.`
             );
@@ -162,7 +178,7 @@ export async function parseDigiHcPdf(
             day: parsedDate.day,
             checkIn,
             checkOut,
-            status: mapped.status,
+            status,
             rawStatus,
           });
         }

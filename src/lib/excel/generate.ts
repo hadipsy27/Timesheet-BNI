@@ -418,10 +418,28 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     }
     row.getCell(5).numFmt = "h:mm";
 
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const isWeekend = weekday === 0 || weekday === 6;
+
+    // Aturan status:
+    // - Lembur (L) di hari kerja juga dihitung Hadir (H).
+    // - Masuk di Sabtu/Minggu dihitung Lembur saja, bukan Hadir.
     const status = entry?.status?.toUpperCase() ?? "";
-    if (status && STATUS_COLUMN[status]) {
-      counts[status] = (counts[status] ?? 0) + 1;
-      row.getCell(STATUS_COLUMN[status]).value = status;
+    const effectiveStatuses: string[] = [];
+    if (status === "H" || status === "L") {
+      if (isWeekend) {
+        effectiveStatuses.push("L");
+      } else if (status === "L") {
+        effectiveStatuses.push("H", "L");
+      } else {
+        effectiveStatuses.push("H");
+      }
+    } else if (status && STATUS_COLUMN[status]) {
+      effectiveStatuses.push(status);
+    }
+    for (const effectiveStatus of effectiveStatuses) {
+      counts[effectiveStatus] = (counts[effectiveStatus] ?? 0) + 1;
+      row.getCell(STATUS_COLUMN[effectiveStatus]).value = effectiveStatus;
     }
 
     row.getCell(PROJECT_COLUMN).value = entry?.project ?? null; // K
@@ -431,7 +449,6 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
       entry?.aplikasiTerdampak ?? null; // N
     row.getCell(ACTIVITY_COLUMN).value = entry?.activity ?? null; // O
 
-    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
     if (!entry?.activity) {
       if (weekday === 6) row.getCell(ACTIVITY_COLUMN).value = "Sabtu";
       if (weekday === 0) row.getCell(ACTIVITY_COLUMN).value = "Minggu";

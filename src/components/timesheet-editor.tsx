@@ -141,7 +141,22 @@ export default function TimesheetEditor({
     const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
     let totalMinutes = 0;
     for (const row of rows) {
-      if (row.status) counts[row.status] = (counts[row.status] ?? 0) + 1;
+      const status = row.status;
+      const weekend = row.weekday === "Sabtu" || row.weekday === "Minggu";
+      if (status === "H" || status === "L") {
+        if (weekend) {
+          // Masuk di akhir pekan dihitung lembur saja, bukan hadir.
+          counts.L += 1;
+        } else if (status === "L") {
+          // Lembur di hari kerja juga dihitung hadir.
+          counts.H += 1;
+          counts.L += 1;
+        } else {
+          counts.H += 1;
+        }
+      } else if (status) {
+        counts[status] = (counts[status] ?? 0) + 1;
+      }
       const minutes = minutesBetween(row.checkIn, row.checkOut);
       if (minutes !== null) totalMinutes += minutes;
     }
