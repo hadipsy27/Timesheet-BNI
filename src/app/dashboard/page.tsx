@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import AppHeader from "@/components/app-header";
 import CreateTimesheetForm from "@/components/create-timesheet-form";
 import { MONTH_NAMES_ID, periodLabel } from "@/lib/dates";
-import { TIMESHEET_TEMPLATES } from "@/lib/templates";
+import { TIMESHEET_TEMPLATES, templateName } from "@/lib/templates";
 
 export const metadata: Metadata = { title: "Timesheet — Timesheet App" };
 
@@ -126,7 +126,8 @@ export default async function DashboardPage() {
                             {periodLabel(item.month, item.year)}
                           </p>
                           <p className="text-sm text-slate-500">
-                            Kode {item.code} · {item._count.entries} entri
+                            Template {templateName(item.template)} ·{" "}
+                            {item._count.entries} entri
                           </p>
                         </div>
                       </div>

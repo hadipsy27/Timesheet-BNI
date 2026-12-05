@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { jsonError } from "@/lib/api";
 import { generateWorkbook } from "@/lib/excel/generate";
 import { buildFileName } from "@/lib/excel/filename";
+import { templateName } from "@/lib/templates";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -41,7 +42,7 @@ export async function POST(_request: Request, context: RouteContext) {
     const filename = buildFileName(
       timesheet.month,
       timesheet.year,
-      timesheet.code,
+      templateName(timesheet.template),
       timesheet.user.name
     );
     const encoded = encodeURIComponent(filename);

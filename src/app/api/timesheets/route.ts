@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const parsed = timesheetCreateSchema.safeParse(body);
   if (!parsed.success) return jsonError(firstIssue(parsed.error), 422);
 
-  const { month, year, code, template: requestedTemplate } = parsed.data;
+  const { month, year, template: requestedTemplate } = parsed.data;
   if (requestedTemplate && !getTemplate(requestedTemplate)) {
     return jsonError("Template tidak dikenal.", 422);
   }
@@ -42,13 +42,18 @@ export async function POST(request: Request) {
     select: { defaultTemplate: true },
   });
 
+  const templateId = resolveTemplateId(
+    requestedTemplate ?? user?.defaultTemplate
+  );
+  const template = getTemplate(templateId);
+
   const timesheet = await prisma.timesheet.create({
     data: {
       userId: session.user.id,
       month,
       year,
-      code,
-      template: requestedTemplate ?? resolveTemplateId(user?.defaultTemplate),
+      code: template?.name ?? "SDD",
+      template: templateId,
     },
   });
 

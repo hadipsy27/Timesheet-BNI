@@ -16,7 +16,6 @@ export default function CreateTimesheetForm({
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
-  const [code, setCode] = useState("SDD");
   const [template, setTemplate] = useState(defaultTemplate);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -31,7 +30,7 @@ export default function CreateTimesheetForm({
       const response = await fetch("/api/timesheets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month, year, code, template }),
+        body: JSON.stringify({ month, year, template }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -106,19 +105,6 @@ export default function CreateTimesheetForm({
             </option>
           ))}
         </select>
-      </div>
-      <div>
-        <label className="label" htmlFor="code">
-          Kode (muncul di nama file)
-        </label>
-        <input
-          id="code"
-          className="input"
-          value={code}
-          maxLength={30}
-          onChange={(event) => setCode(event.target.value)}
-          placeholder="SDD"
-        />
       </div>
       <button type="submit" className="btn-primary w-full" disabled={loading}>
         {loading ? "Membuat..." : "Buat timesheet"}

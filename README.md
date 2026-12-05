@@ -1,6 +1,6 @@
 # Timesheet App
 
-Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan file Excel timesheet secara otomatis, mengikuti format resmi `Timesheet_{MMM}_{YYYY}_ {Kode}_{Nama}.xlsx`.
+Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan file Excel timesheet secara otomatis, mengikuti format resmi `Timesheet_{MMM}_{YYYY}_ {Template}_{Nama}.xlsx`.
 
 ## Fitur
 

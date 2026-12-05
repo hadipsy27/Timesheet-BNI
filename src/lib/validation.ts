@@ -45,11 +45,6 @@ export const preferencesSchema = z.object({
 export const timesheetCreateSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number().int().min(2000).max(2100),
-  code: z
-    .string()
-    .trim()
-    .min(1, "Kode wajib diisi")
-    .max(30, "Kode terlalu panjang"),
   template: z.string().trim().max(50).optional(),
 });
 
@@ -79,7 +74,6 @@ export const entrySchema = z.object({
 });
 
 export const timesheetUpdateSchema = z.object({
-  code: z.string().trim().min(1).max(30).optional(),
   template: z.string().trim().max(50).optional(),
   status: z.enum(["DRAFT", "FINAL"]).optional(),
   entries: z.array(entrySchema).max(31).optional(),

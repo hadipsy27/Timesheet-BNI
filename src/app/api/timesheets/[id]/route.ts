@@ -67,7 +67,6 @@ export async function PATCH(request: Request, context: RouteContext) {
     prisma.timesheet.update({
       where: { id: timesheet.id },
       data: {
-        code: parsed.data.code ?? timesheet.code,
         template: parsed.data.template ?? timesheet.template,
         status: parsed.data.status ?? timesheet.status,
       },

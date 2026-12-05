@@ -38,7 +38,6 @@ export default async function TimesheetPage({
             id: timesheet.id,
             month: timesheet.month,
             year: timesheet.year,
-            code: timesheet.code,
             template: timesheet.template,
             status: timesheet.status,
           }}

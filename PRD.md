@@ -69,11 +69,11 @@ Aturan isolasi data:
 
 1. **Registrasi / Login** — email + password.
 2. **Profil** — isi Nama, NPP BNI, Divisi, Departemen, Kelompok (dipakai di header Excel).
-3. **Buat Timesheet** — pilih Periode (bulan & tahun) dan isi `Kode Bebas` (contoh: `SDD`).
+3. **Buat Timesheet** — pilih Periode (bulan & tahun) dan Template yang digunakan (mis. `SDD`).
 4. **Isi Entri Harian** — daftar tanggal pada periode tersebut ditampilkan otomatis; user mengisi jam, status, project, project code, AIP fitur, dan kegiatan.
 5. **Preview** — ringkasan total jam, jumlah hadir/cuti/izin/sakit/lembur, cek validasi.
 6. **Generate** — sistem mengisi template Excel dan mengembalikan file untuk diunduh.
-7. **Unduh** — file dengan nama `Timesheet_{MMM}_{YYYY}_ {KodeBebas}_{NamaUser}.xlsx`.
+7. **Unduh** — file dengan nama `Timesheet_{MMM}_{YYYY}_ {Template}_{NamaUser}.xlsx`.
 
 ---
 
@@ -131,7 +131,7 @@ Setiap baris tanggal memiliki field berikut:
 | DEPARTEMEN | Profil user |
 | KELOMPOK | Profil user |
 | PERIODE | Dari bulan & tahun timesheet (format `November 2026`) |
-| Kode Bebas | Input per timesheet (muncul di nama file, bukan di dalam Excel) |
+| Template | Pilihan per timesheet (menentukan format Excel dan nama file) |
 
 ---
 
@@ -282,12 +282,13 @@ Template master: salinan file `Timesheet_Nov_2026_ SDD_Hadi-Prasetyo.xlsx`, disi
 ### 9.4 Penamaan File
 
 ```
-Timesheet_{MMM}_{YYYY}_ {KodeBebas}_{NamaUser}.xlsx
+Timesheet_{MMM}_{YYYY}_ {Template}_{NamaUser}.xlsx
 ```
 
 - `MMM` = 3 huruf bulan bahasa Inggris (`Jan`, `Feb`, …, `Nov`, `Dec`).
 - `YYYY` = tahun 4 digit.
-- Terdapat **satu spasi** setelah `_{YYYY}_` sebelum `KodeBebas` (mengikuti file contoh).
+- `Template` = nama template yang dipilih (mis. `SDD`).
+- Terdapat **satu spasi** setelah `_{YYYY}_` sebelum `Template` (mengikuti file contoh).
 - Spasi pada komponen diganti `-`, karakter ilegal `\ / : * ? " < > |` dibersihkan.
 - Contoh: `Timesheet_Nov_2026_ SDD_Hadi-Prasetyo.xlsx`.
 
@@ -430,7 +431,7 @@ model TimesheetEntry {
 | GET | `/api/profile` | Ambil profil |
 | PATCH | `/api/profile` | Update profil |
 | GET | `/api/timesheets` | Daftar timesheet milik user |
-| POST | `/api/timesheets` | Buat timesheet (periode + kode) |
+| POST | `/api/timesheets` | Buat timesheet (periode + template) |
 | GET | `/api/timesheets/:id` | Detail + entri |
 | PATCH | `/api/timesheets/:id` | Update header/entri (bulk upsert) |
 | DELETE | `/api/timesheets/:id` | Hapus drafts |

@@ -26,7 +26,6 @@ type Timesheet = {
   id: string;
   month: number;
   year: number;
-  code: string;
   template: string;
   status: string;
 };
@@ -128,7 +127,6 @@ export default function TimesheetEditor({
   const [rows, setRows] = useState<Row[]>(() =>
     buildRows(timesheet, initialEntries)
   );
-  const [code, setCode] = useState(timesheet.code);
   const [template, setTemplate] = useState(timesheet.template);
   const [status, setStatus] = useState(timesheet.status);
   const [message, setMessage] = useState<string | null>(null);
@@ -245,7 +243,6 @@ export default function TimesheetEditor({
 
   function payload() {
     return {
-      code,
       template,
       status,
       entries: rows.map((row) => ({
@@ -386,18 +383,6 @@ export default function TimesheetEditor({
                 </option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="code">
-              Kode
-            </label>
-            <input
-              id="code"
-              className="input w-32"
-              value={code}
-              maxLength={30}
-              onChange={(event) => setCode(event.target.value)}
-            />
           </div>
           <button
             type="button"
