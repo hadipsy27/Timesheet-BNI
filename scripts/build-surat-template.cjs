@@ -61,7 +61,7 @@ function buildTable() {
 }
 
 function buildDrawing() {
-  return `<w:p><w:pPr>${SPACING}</w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>4305209</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>71483</wp:posOffset></wp:positionV><wp:extent cx="805543" cy="685863"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="459921738" name="Picture 1"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="459921738" name="Picture 459921738"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId5" cstate="print"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="805543" cy="685863"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>`;
+  return `<w:p><w:pPr>${SPACING}</w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>4830000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>71483</wp:posOffset></wp:positionV><wp:extent cx="805543" cy="685863"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="459921738" name="Picture 1"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="459921738" name="Picture 459921738"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId5" cstate="print"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="805543" cy="685863"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>`;
 }
 
 function buildBody() {
@@ -98,6 +98,10 @@ ${blank()}
 ${blank()}
 <w:p><w:pPr>${SPACING}<w:tabs><w:tab w:val="right" w:pos="9351"/></w:tabs></w:pPr><w:r><w:t>Saksi:</w:t></w:r><w:r><w:tab/><w:t>Hormat Saya,</w:t></w:r></w:p>
 ${buildDrawing()}
+${blank()}
+${blank()}
+${blank()}
+${blank()}
 <w:p><w:pPr>${SPACING}<w:tabs><w:tab w:val="right" w:pos="9351"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">( {{examiner}} )</w:t></w:r><w:r><w:tab/><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">( {{pemohon}} )</w:t></w:r></w:p>
 <w:p><w:pPr>${SPACING}</w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">    Team Leader</w:t></w:r></w:p>
 ${blank()}
@@ -109,7 +113,7 @@ ${blank('<w:jc w:val="center"/>')}
 ${blank('<w:jc w:val="center"/>')}
 ${blank('<w:jc w:val="center"/>')}
 ${blank('<w:jc w:val="center"/>')}
-<w:p><w:pPr>${SPACING}<w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">( {{approver}} )</w:t></w:r><w:r><w:br/></w:r><w:r><w:t>Dept Head</w:t></w:r></w:p>
+<w:p><w:pPr>${SPACING}<w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">( {{approver}} )</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>Dept Head</w:t></w:r></w:p>
 ${blank()}
 ${blank()}
 ${blank()}
