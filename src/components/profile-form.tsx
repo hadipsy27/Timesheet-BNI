@@ -216,7 +216,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               required
               value={form.examinerName}
               onChange={(event) => update("examinerName", event.target.value)}
-              placeholder="Rizky dellireza"
+              placeholder="Nama lengkap pemeriksa"
             />
           </div>
           <div>
@@ -229,7 +229,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               required
               value={form.approverName}
               onChange={(event) => update("approverName", event.target.value)}
-              placeholder="Markus Adrian Karjadi"
+              placeholder="Nama lengkap penyetuju"
             />
           </div>
         </div>

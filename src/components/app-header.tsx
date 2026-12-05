@@ -25,9 +25,12 @@ export default function AppHeader({
           >
             T
           </Link>
-          <span className="hidden text-sm font-semibold text-slate-900 sm:block">
+          <Link
+            href="/dashboard"
+            className="hidden text-sm font-semibold text-slate-900 transition hover:text-brand-700 sm:block"
+          >
             Timesheet App
-          </span>
+          </Link>
           <nav className="ml-2 flex items-center gap-1">
             <Link href="/dashboard" className={linkClass(active === "dashboard")}>
               Timesheet

@@ -560,14 +560,18 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     };
   }
 
-  // 8. Nama pada blok tanda tangan.
-  ws.getRow(namesRow).getCell(3).value = `Nama : ${profile.name}`;
-  ws.getRow(namesRow).getCell(8).value = `Nama : ${
-    profile.examinerName || "Rizky dellireza"
-  }`;
-  ws.getRow(namesRow).getCell(12).value = `Nama : ${
-    profile.approverName || "Markus Adrian Karjadi"
-  }`;
+  // 8. Nama pada blok tanda tangan (diisi manual lewat Profil, tanpa default).
+  const examinerName = profile.examinerName?.trim();
+  const approverName = profile.approverName?.trim();
+  ws.getRow(namesRow).getCell(3).value = profile.name
+    ? `Nama : ${profile.name}`
+    : "Nama :";
+  ws.getRow(namesRow).getCell(8).value = examinerName
+    ? `Nama : ${examinerName}`
+    : "Nama :";
+  ws.getRow(namesRow).getCell(12).value = approverName
+    ? `Nama : ${approverName}`
+    : "Nama :";
 
   // 8a. Bersihkan border seluruh area cetak, lalu terapkan border penuh
   //     hanya pada bagian yang diminta.
