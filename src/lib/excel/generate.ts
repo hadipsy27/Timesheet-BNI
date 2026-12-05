@@ -71,9 +71,37 @@ function templatePath(id?: string | null): string {
 
 
 type InternalWorksheet = ExcelJS.Worksheet & {
-  _merges?: Record<string, unknown>;
+  _merges?: Record<
+    string,
+    { top: number; left: number; bottom: number; right: number }
+  >;
   _unMergeMaster?: (master: ExcelJS.Cell) => void;
 };
+
+/**
+ * Menegaskan border tipis penuh pada seluruh area tabel. Pada sel gabungan,
+ * ExcelJS memakai satu style bersama, sehingga semua sisi ikut tergambar
+ * sebagai kotak luar rentang merge.
+ */
+function applyTableBorders(
+  ws: ExcelJS.Worksheet,
+  topRow: number,
+  bottomRow: number,
+  leftColumn: number,
+  rightColumn: number
+) {
+  for (let row = topRow; row <= bottomRow; row += 1) {
+    const sheetRow = ws.getRow(row);
+    for (let column = leftColumn; column <= rightColumn; column += 1) {
+      sheetRow.getCell(column).border = {
+        top: { style: "thin" },
+        bottom: { style: "thin" },
+        left: { style: "thin" },
+        right: { style: "thin" },
+      };
+    }
+  }
+}
 
 function clearMergesFromRow(ws: ExcelJS.Worksheet, fromRow: number) {
   const internal = ws as InternalWorksheet;
@@ -403,6 +431,16 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   ]) {
     ws.mergeCells(range);
   }
+
+  // 6b. Pastikan seluruh area tabel (header, data, rekap, tanda tangan)
+  //     memiliki border penuh, termasuk sel hasil merge.
+  applyTableBorders(
+    ws,
+    10,
+    namesRow,
+    1,
+    ACTIVITY_END_COLUMN
+  );
 
   // 7. Nilai rekap.
   ws.getCell(`E${summaryRow}`).value = "Jumlah";
