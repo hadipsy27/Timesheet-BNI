@@ -448,6 +448,16 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
       row.getCell(STATUS_COLUMN[effectiveStatus]).value = effectiveStatus;
     }
 
+    // Nilai status kehadiran (F:J) rata tengah.
+    for (let column = 6; column <= 10; column += 1) {
+      const cell = row.getCell(column);
+      cell.alignment = {
+        ...(cell.alignment ?? {}),
+        horizontal: "center",
+        vertical: "middle",
+      };
+    }
+
     row.getCell(PROJECT_COLUMN).value = entry?.project ?? null; // K
     row.getCell(PROJECT_CODE_COLUMN).value = entry?.projectCode ?? null; // L
     row.getCell(AIP_COLUMN).value = entry?.aipFitur ?? null; // M
@@ -537,6 +547,16 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     ws.getRow(summaryRow).getCell(column).value = {
       formula: `COUNTIF(${columnLetter}${FIRST_DATA_ROW}:${columnLetter}${lastDataRow},"${letter}")`,
       result: counts[letter] ?? 0,
+    };
+  }
+
+  // Label dan nilai rekap (E:J) rata tengah.
+  for (let column = 5; column <= 10; column += 1) {
+    const cell = ws.getRow(summaryRow).getCell(column);
+    cell.alignment = {
+      ...(cell.alignment ?? {}),
+      horizontal: "center",
+      vertical: "middle",
     };
   }
 
