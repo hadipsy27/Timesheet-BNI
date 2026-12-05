@@ -3,6 +3,7 @@
 import { CanvasFactory } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
 import { MONTH_NAMES_EN, MONTH_NAMES_ID } from "@/lib/dates";
+import { getHoliday } from "@/lib/holidays";
 
 export type DigiHcRow = {
   /** Tanggal dalam format YYYY-MM-DD */
@@ -155,15 +156,17 @@ export async function parseDigiHcPdf(
             Date.UTC(parsedDate.year, parsedDate.month - 1, parsedDate.day)
           ).getUTCDay();
           const isWeekend = weekday === 0 || weekday === 6;
+          const isNonWorking = isWeekend || Boolean(getHoliday(parsedDate.date));
 
-          // Masuk pada Sabtu/Minggu dihitung lembur, bukan hadir. Jam masuk dan
-          // pulang tetap dipertahankan meskipun kode PDF-nya LIB.
+          // Masuk pada Sabtu/Minggu atau hari libur dihitung lembur, bukan
+          // hadir. Jam masuk dan pulang tetap dipertahankan meskipun kode
+          // PDF-nya LIB.
           let status = mapped.status;
-          if (isWeekend && hasClock) {
+          if (isNonWorking && hasClock) {
             status = "L";
           }
 
-          if (!mapped.known && !(isWeekend && hasClock)) {
+          if (!mapped.known && !(isNonWorking && hasClock)) {
             warnings.push(
               `Status "${rawStatus}" pada ${parsedDate.date} tidak dikenali dan dilewati.`
             );

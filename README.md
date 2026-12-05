@@ -9,6 +9,7 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 - Timesheet per periode (bulan + tahun), unik per pengguna.
 - Grid entri harian otomatis sesuai jumlah hari (28–31).
 - Auto-hitung total jam kerja dan rekap status H/C/I/S/L.
+- **Deteksi hari libur**: menandai hari libur nasional dan cuti bersama (SKB 3 Menteri) pada tabel timesheet. Jika ada jam masuk di hari libur, statusnya dihitung **Lembur (L)**, bukan Hadir.
 - **Impor PDF DigiHC**: unggah laporan kehadiran DigiHC untuk mengisi otomatis jam masuk, jam pulang, dan status kehadiran (dengan pratinjau sebelum diterapkan).
 - Validasi status dan jam kerja.
 - Generate Excel **template-based**: layout, logo, tanda tangan, merged cell, dan pengaturan cetak (A4 landscape, skala 55%, fit 1 halaman lebar) mengikuti template resmi.
@@ -216,6 +217,10 @@ node scripts/build-surat-template.cjs
 ```
 
 Script tersebut menyalin gaya/stylesheet dari file contoh, mengganti isi dokumen dengan placeholder, dan menghapus nama serta gambar tanda tangan pribadi. Folder `Example-document/` tidak ikut di-commit.
+
+## Data Hari Libur
+
+Hari libur nasional dan cuti bersama disimpan di `src/lib/holidays.ts` (data 2025–2027, mengikuti SKB 3 Menteri). Setiap awal tahun, tambahkan data tahun baru di file tersebut agar deteksi tetap berjalan.
 
 ## Catatan Implementasi
 

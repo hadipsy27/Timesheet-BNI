@@ -13,6 +13,7 @@ import {
   getTemplate,
   resolveTemplateId,
 } from "@/lib/templates";
+import { getHoliday } from "@/lib/holidays";
 
 export type GenerateProfile = {
   name: string;
@@ -544,14 +545,21 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
 
     const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
     const isWeekend = weekday === 0 || weekday === 6;
+    const holiday = getHoliday(
+      `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(
+        2,
+        "0"
+      )}`
+    );
+    const isNonWorking = isWeekend || Boolean(holiday);
 
     // Aturan status:
     // - Lembur (L) di hari kerja juga dihitung Hadir (H).
-    // - Masuk di Sabtu/Minggu dihitung Lembur saja, bukan Hadir.
+    // - Masuk di Sabtu/Minggu atau hari libur dihitung Lembur saja, bukan Hadir.
     const status = entry?.status?.toUpperCase() ?? "";
     const effectiveStatuses: string[] = [];
     if (status === "H" || status === "L") {
-      if (isWeekend) {
+      if (isNonWorking) {
         effectiveStatuses.push("L");
       } else if (status === "L") {
         effectiveStatuses.push("H", "L");
@@ -584,12 +592,14 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     row.getCell(ACTIVITY_COLUMN).value = entry?.activity ?? null; // O
 
     if (!entry?.activity) {
-      if (isWeekend && effectiveStatuses.includes("L")) {
+      if (isNonWorking && effectiveStatuses.includes("L")) {
         row.getCell(ACTIVITY_COLUMN).value = "Lembur";
       } else if (weekday === 6) {
         row.getCell(ACTIVITY_COLUMN).value = "Sabtu";
       } else if (weekday === 0) {
         row.getCell(ACTIVITY_COLUMN).value = "Minggu";
+      } else if (holiday) {
+        row.getCell(ACTIVITY_COLUMN).value = holiday.name;
       }
     }
 

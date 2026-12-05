@@ -8,6 +8,7 @@ import {
   minutesBetween,
   periodLabel,
 } from "@/lib/dates";
+import { getHoliday, holidayLabel, type Holiday } from "@/lib/holidays";
 import type { TimesheetTemplate } from "@/lib/templates";
 
 type Entry = {
@@ -34,6 +35,7 @@ type Row = {
   day: number;
   date: string;
   weekday: string;
+  holiday: Holiday | null;
   checkIn: string;
   checkOut: string;
   status: string;
@@ -87,6 +89,7 @@ function buildRows(timesheet: Timesheet, entries: Entry[]): Row[] {
       day,
       date,
       weekday,
+      holiday: getHoliday(date),
       checkIn: entry?.checkIn ?? "",
       checkOut: entry?.checkOut ?? "",
       status: entry?.status ?? "",
@@ -162,10 +165,13 @@ export default function TimesheetEditor({
     let totalMinutes = 0;
     for (const row of rows) {
       const status = row.status;
-      const weekend = row.weekday === "Sabtu" || row.weekday === "Minggu";
+      const nonWorking =
+        row.weekday === "Sabtu" ||
+        row.weekday === "Minggu" ||
+        Boolean(row.holiday);
       if (status === "H" || status === "L") {
-        if (weekend) {
-          // Masuk di akhir pekan dihitung lembur saja, bukan hadir.
+        if (nonWorking) {
+          // Masuk di akhir pekan/hari libur dihitung lembur saja, bukan hadir.
           counts.L += 1;
         } else if (status === "L") {
           // Lembur di hari kerja juga dihitung hadir.
@@ -182,6 +188,11 @@ export default function TimesheetEditor({
     }
     return { counts, totalMinutes };
   }, [rows]);
+
+  const holidayCount = useMemo(
+    () => rows.filter((row) => row.holiday).length,
+    [rows]
+  );
 
   const invalidRows = useMemo(() => {
     const invalid = new Set<number>();
@@ -415,7 +426,7 @@ export default function TimesheetEditor({
             Timesheet {periodLabel(timesheet.month, timesheet.year)}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {userName} · {rows.length} hari · Status{" "}
+            {userName} · {rows.length} hari · {holidayCount} hari libur · Status{" "}
             {status === "FINAL" ? "Final" : "Draft"}
           </p>
         </div>
@@ -652,12 +663,16 @@ export default function TimesheetEditor({
                   <tr
                     key={row.day}
                     className={`border-t border-slate-100 ${
-                      weekend ? "bg-slate-50/70" : "bg-white"
+                      weekend
+                        ? "bg-slate-50/70"
+                        : row.holiday
+                        ? "bg-amber-50/60"
+                        : "bg-white"
                     }`}
                   >
                     <td className="px-3 py-2 text-slate-500">{row.day}</td>
-                    <td className="whitespace-nowrap px-3 py-2">
-                      <span className="font-medium text-slate-800">
+                    <td className="px-3 py-2">
+                      <span className="whitespace-nowrap font-medium text-slate-800">
                         {formatDateParts(
                           timesheet.year,
                           timesheet.month,
@@ -667,6 +682,14 @@ export default function TimesheetEditor({
                       <span className="ml-1 text-xs text-slate-400">
                         {row.weekday}
                       </span>
+                      {row.holiday ? (
+                        <span
+                          className="mt-0.5 block max-w-[220px] truncate text-[11px] font-medium text-amber-700"
+                          title={row.holiday.name}
+                        >
+                          {holidayLabel(row.holiday.type)} · {row.holiday.name}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2">
                       <input
