@@ -53,8 +53,7 @@ const AIP_COLUMN = 13; // M
 const APLIKASI_COLUMN = 14; // N
 const ACTIVITY_COLUMN = 15; // O
 const ACTIVITY_END_COLUMN = 18; // R
-const GRAY_FILL = "FFE7E6E6";
-const GRAY_FONT = "FF595959";
+const GRAY_FILL = "FFD9D9D9";
 const STATUS_COLUMN: Record<string, number> = {
   H: 6, // F
   C: 7, // G
@@ -183,6 +182,13 @@ function clearRowData(row: ExcelJS.Row) {
   }
   for (let col = APLIKASI_COLUMN; col <= ACTIVITY_END_COLUMN; col += 1) {
     row.getCell(col).value = null;
+  }
+
+  // Hapus sisa warna latar dari template agar penandaan abu-abu akhir pekan
+  // tidak tertinggal di baris yang salah ketika periode berbeda.
+  for (let col = 1; col <= ACTIVITY_END_COLUMN; col += 1) {
+    const cell = row.getCell(col);
+    cell.style = { ...(cell.style ?? {}), fill: undefined };
   }
 }
 
@@ -461,8 +467,8 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     );
     row.height = Math.max(14.4, lines * 14.4);
 
-    // Kegiatan Sabtu/Minggu atau cuti diberi latar abu-abu.
-    if (weekday === 0 || weekday === 6 || status === "C") {
+    // Hanya Sabtu/Minggu yang diberi latar abu-abu penuh satu baris.
+    if (weekday === 0 || weekday === 6) {
       grayActivityRows.add(rowNumber);
     }
   }
@@ -561,15 +567,16 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
   // Disetujui (L:M).
   borderRange(ws, signRow, namesRow, 3, 13);
 
-  // 8b. Beri latar abu-abu pada kegiatan Sabtu/Minggu/cuti.
+  // 8b. Beri latar abu-abu penuh satu baris (A:R) pada Sabtu/Minggu.
   for (const rowNumber of grayActivityRows) {
-    const cell = ws.getRow(rowNumber).getCell(ACTIVITY_COLUMN);
-    cell.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: GRAY_FILL },
-    };
-    cell.font = { ...(cell.font ?? {}), color: { argb: GRAY_FONT } };
+    const row = ws.getRow(rowNumber);
+    for (let col = 1; col <= ACTIVITY_END_COLUMN; col += 1) {
+      row.getCell(col).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: GRAY_FILL },
+      };
+    }
   }
 
   // 8c. Tempel tanda tangan pengguna (cukup diunggah sekali di profil).
