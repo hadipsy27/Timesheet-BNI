@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
 import { MONTH_NAMES_ID } from "@/lib/dates";
+import { getHoliday } from "@/lib/holidays";
 
 export type SuratProfile = {
   name: string;
@@ -35,6 +36,23 @@ const STATUS_LABEL: Record<string, string> = {
   I: "Izin",
   S: "Sakit",
 };
+
+function isNonWorkingDate(date: Date): boolean {
+  const weekday = date.getUTCDay();
+  if (weekday === 0 || weekday === 6) return true;
+  return Boolean(getHoliday(date.toISOString().slice(0, 10)));
+}
+
+/**
+ * Lembur pada hari kerja (mis. pulang pukul 21.30 atau lebih) tetap ditulis
+ * "Hadir" pada surat. Lembur di akhir pekan/hari libur tetap "Lembur".
+ */
+function statusLabel(status: string | null | undefined, date: Date): string {
+  const code = status?.toUpperCase();
+  if (!code) return "";
+  if (code === "L" && !isNonWorkingDate(date)) return "Hadir";
+  return STATUS_LABEL[code] ?? "";
+}
 
 const SIGNATURE_BOX_WIDTH = 805543;
 const SIGNATURE_BOX_HEIGHT = 685863;
@@ -181,9 +199,7 @@ function fillRow(template: string, entry: SuratEntry): string {
     hari: escapeXml(formatHari(date)),
     datang: escapeXml(entry.checkIn ?? ""),
     pulang: escapeXml(entry.checkOut ?? ""),
-    keterangan: escapeXml(
-      (entry.status ? STATUS_LABEL[entry.status] : "") ?? ""
-    ),
+    keterangan: escapeXml(statusLabel(entry.status, date)),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? "");
 }

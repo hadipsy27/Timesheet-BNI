@@ -10,10 +10,10 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 - Grid entri harian otomatis sesuai jumlah hari (28–31).
 - Auto-hitung total jam kerja dan rekap status H/C/I/S/L.
 - **Deteksi hari libur**: menandai hari libur nasional dan cuti bersama (SKB 3 Menteri) pada tabel timesheet. Jika ada jam masuk di hari libur, statusnya dihitung **Lembur (L)**, bukan Hadir.
-- **Impor PDF DigiHC**: unggah laporan kehadiran DigiHC untuk mengisi otomatis jam masuk, jam pulang, dan status kehadiran (dengan pratinjau sebelum diterapkan).
+- **Impor PDF DigiHC**: unggah laporan kehadiran DigiHC untuk mengisi otomatis jam masuk, jam pulang, dan status kehadiran (dengan pratinjau sebelum diterapkan). Jam pulang **21.30 atau lebih** otomatis dihitung **Lembur (L)**.
 - Validasi status dan jam kerja.
 - Generate Excel **template-based**: layout, logo, tanda tangan, merged cell, dan pengaturan cetak (A4 landscape, skala 55%, fit 1 halaman lebar) mengikuti template resmi.
-- **Surat Pernyataan Kehadiran**: generate surat `.docx` dari data timesheet (tanggal, hari, jam datang, jam pulang, keterangan) mengikuti template resmi, lengkap dengan tanda tangan pemohon.
+- **Surat Pernyataan Kehadiran**: generate surat `.docx` dari data timesheet (tanggal, hari, jam datang, jam pulang, keterangan) mengikuti template resmi, lengkap dengan tanda tangan pemohon. Lembur pada hari kerja ditulis **Hadir**; lembur di akhir pekan/hari libur tetap **Lembur**.
 - Nama file dan nama sheet otomatis mengikuti periode.
 - Data terisolasi per pengguna (tanpa admin).
 

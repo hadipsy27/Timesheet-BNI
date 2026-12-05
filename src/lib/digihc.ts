@@ -59,6 +59,9 @@ const LIBUR_CODES = new Set(["LIB", "HI", "LF"]);
 const HADIR_CODES = new Set(["H", "T", "TK"]);
 const LEMBUR_CODES = new Set(["L"]);
 
+// Pulang pukul 21.30 atau lebih dihitung lembur.
+const OVERTIME_CHECKOUT = "21:30";
+
 type MappedStatus = {
   status: DigiHcRow["status"];
   known: boolean;
@@ -163,6 +166,15 @@ export async function parseDigiHcPdf(
           // PDF-nya LIB.
           let status = mapped.status;
           if (isNonWorking && hasClock) {
+            status = "L";
+          }
+
+          // Pulang pukul 21.30 atau lebih juga dihitung lembur.
+          if (
+            (status === "H" || status === "L") &&
+            outTime &&
+            outTime >= OVERTIME_CHECKOUT
+          ) {
             status = "L";
           }
 
