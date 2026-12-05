@@ -59,7 +59,8 @@ export async function POST(request: Request, context: RouteContext) {
       matched: rows.length,
       outside,
     });
-  } catch {
+  } catch (error) {
+    console.error("Gagal mem-parsing PDF DigiHC:", error);
     return jsonError(
       "Gagal membaca PDF. Pastikan file adalah laporan kehadiran DigiHC yang valid.",
       422

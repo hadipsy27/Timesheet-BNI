@@ -1,3 +1,6 @@
+// Worker harus dievaluasi sebelum pdf-parse agar polyfill DOMMatrix/ImageData
+// dari @napi-rs/canvas tersedia (dibutuhkan pdfjs-dist di serverless/Vercel).
+import { CanvasFactory } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
 import { MONTH_NAMES_EN, MONTH_NAMES_ID } from "@/lib/dates";
 
@@ -116,7 +119,10 @@ function parseDate(
 export async function parseDigiHcPdf(
   buffer: Buffer
 ): Promise<DigiHcParseResult> {
-  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  const parser = new PDFParse({
+    data: new Uint8Array(buffer),
+    CanvasFactory,
+  });
   const warnings: string[] = [];
   const byDate = new Map<string, DigiHcRow>();
 
