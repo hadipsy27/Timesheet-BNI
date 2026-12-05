@@ -48,18 +48,22 @@ export async function PATCH(request: Request, context: RouteContext) {
       return jsonError("Tanggal tidak termasuk periode timesheet.", 422);
     }
     const status = entry.status || null;
-    const hasTime = Boolean(entry.checkIn && entry.checkOut);
-    if ((status === "H" || status === "L") && !hasTime) {
-      return jsonError(
-        `Jam masuk dan pulang wajib untuk status ${status === "H" ? "Hadir" : "Lembur"} (${entry.date}).`,
-        422
-      );
-    }
-    if (!status && (entry.checkIn || entry.checkOut)) {
-      return jsonError(
-        `Status kehadiran wajib diisi jika jam kerja diisi (${entry.date}).`,
-        422
-      );
+    const clearTime = status === "C" || status === "I" || status === "S";
+    if (!clearTime) {
+      const hasIn = Boolean(entry.checkIn);
+      const hasOut = Boolean(entry.checkOut);
+      if (hasIn !== hasOut) {
+        return jsonError(
+          `Jam masuk dan jam pulang harus diisi berpasangan (${entry.date}).`,
+          422
+        );
+      }
+      if ((hasIn || hasOut) && !status) {
+        return jsonError(
+          `Status kehadiran wajib diisi jika jam kerja diisi (${entry.date}).`,
+          422
+        );
+      }
     }
   }
 

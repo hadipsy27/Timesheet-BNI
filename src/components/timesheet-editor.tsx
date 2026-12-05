@@ -194,18 +194,39 @@ export default function TimesheetEditor({
     [rows]
   );
 
+  // Baris yang wajib dilengkapi sebelum menyimpan: jam masuk dan jam pulang
+  // harus diisi berpasangan. Status C/I/S tidak memakai jam kerja.
   const invalidRows = useMemo(() => {
     const invalid = new Set<number>();
     for (const row of rows) {
-      const hasTime = Boolean(row.checkIn && row.checkOut);
-      if ((row.status === "H" || row.status === "L") && !hasTime) {
-        invalid.add(row.day);
+      if (row.status === "C" || row.status === "I" || row.status === "S") {
+        continue;
       }
-      if (!row.status && (row.checkIn || row.checkOut)) {
+      const hasIn = Boolean(row.checkIn);
+      const hasOut = Boolean(row.checkOut);
+      if (hasIn !== hasOut) {
+        invalid.add(row.day);
+      } else if ((hasIn || hasOut) && !row.status) {
         invalid.add(row.day);
       }
     }
     return invalid;
+  }, [rows]);
+
+  // Baris Hadir/Lembur tanpa jam tetap boleh kosong (mis. cuti atau tanggal
+  // merah), tetapi ditandai merah sebagai pengingat.
+  const incompleteRows = useMemo(() => {
+    const incomplete = new Set<number>();
+    for (const row of rows) {
+      if (
+        (row.status === "H" || row.status === "L") &&
+        !row.checkIn &&
+        !row.checkOut
+      ) {
+        incomplete.add(row.day);
+      }
+    }
+    return incomplete;
   }, [rows]);
 
   function updateRow(day: number, patch: Partial<Row>) {
@@ -310,7 +331,7 @@ export default function TimesheetEditor({
     setError(null);
     if (invalidRows.size > 0) {
       setError(
-        "Beberapa baris belum lengkap. Periksa status dan jam kerja yang ditandai merah."
+        "Jam masuk dan jam pulang harus diisi berpasangan. Periksa baris yang ditandai merah."
       );
       return false;
     }
@@ -326,7 +347,11 @@ export default function TimesheetEditor({
         setError(data.error ?? "Gagal menyimpan timesheet.");
         return false;
       }
-      setMessage("Timesheet berhasil disimpan.");
+      setMessage(
+        incompleteRows.size > 0
+          ? "Timesheet berhasil disimpan. Baris tanpa jam kerja dibiarkan kosong."
+          : "Timesheet berhasil disimpan."
+      );
       router.refresh();
       return true;
     } catch {
@@ -658,6 +683,8 @@ export default function TimesheetEditor({
                 const weekend =
                   row.weekday === "Sabtu" || row.weekday === "Minggu";
                 const invalid = invalidRows.has(row.day);
+                const incomplete = incompleteRows.has(row.day);
+                const marked = invalid || incomplete;
                 const total = minutesBetween(row.checkIn, row.checkOut);
                 return (
                   <tr
@@ -696,7 +723,7 @@ export default function TimesheetEditor({
                         type="time"
                         step={60}
                         className={`input w-[104px] ${
-                          invalid ? "border-red-400 bg-red-50" : ""
+                          marked ? "border-red-400 bg-red-50" : ""
                         }`}
                         value={row.checkIn}
                         onChange={(event) =>
@@ -709,7 +736,7 @@ export default function TimesheetEditor({
                         type="time"
                         step={60}
                         className={`input w-[104px] ${
-                          invalid ? "border-red-400 bg-red-50" : ""
+                          marked ? "border-red-400 bg-red-50" : ""
                         }`}
                         value={row.checkOut}
                         onChange={(event) =>
@@ -723,7 +750,7 @@ export default function TimesheetEditor({
                     <td className="px-3 py-2">
                       <select
                         className={`input w-[124px] ${
-                          invalid ? "border-red-400 bg-red-50" : ""
+                          marked ? "border-red-400 bg-red-50" : ""
                         }`}
                         value={row.status}
                         onChange={(event) =>
