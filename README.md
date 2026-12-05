@@ -12,6 +12,7 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 - **Impor PDF DigiHC**: unggah laporan kehadiran DigiHC untuk mengisi otomatis jam masuk, jam pulang, dan status kehadiran (dengan pratinjau sebelum diterapkan).
 - Validasi status dan jam kerja.
 - Generate Excel **template-based**: layout, logo, tanda tangan, merged cell, dan pengaturan cetak (A4 landscape, skala 55%, fit 1 halaman lebar) mengikuti template resmi.
+- **Surat Pernyataan Kehadiran**: generate surat `.docx` dari data timesheet (tanggal, hari, jam datang, jam pulang, keterangan) mengikuti template resmi, lengkap dengan tanda tangan pemohon.
 - Nama file dan nama sheet otomatis mengikuti periode.
 - Data terisolasi per pengguna (tanpa admin).
 
@@ -25,6 +26,7 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 | ORM | Prisma |
 | Auth | Auth.js (NextAuth v5, credentials + JWT) |
 | Excel | ExcelJS (template-based) |
+| Surat (DOCX) | JSZip (template-based) |
 | PDF | pdf-parse (impor laporan DigiHC) |
 | Database lokal | `embedded-postgres` (tanpa perlu install PostgreSQL) |
 
@@ -180,15 +182,19 @@ src/
 │     ├─ profile/
 │     ├─ auth/[...nextauth]/
 │     ├─ timesheets/[id]/generate/
+│     ├─ timesheets/[id]/generate-surat/
 │     └─ timesheets/[id]/parse-digihc/
 ├─ components/timesheet-editor.tsx
 └─ lib/
    ├─ excel/generate.ts           # pengisian template Excel
    ├─ excel/filename.ts           # penamaan file
+   ├─ docx/surat.ts               # pengisian template Surat Pernyataan
+   ├─ docx/filename.ts            # penamaan file surat
    ├─ digihc.ts                   # parser PDF laporan DigiHC
    ├─ dates.ts
    └─ validation.ts
 docs/template/sdd.xlsx
+docs/template/surat-pernyataan.docx
 prisma/schema.prisma
 scripts/                          # embedded PostgreSQL & dev runner
 ```
@@ -198,6 +204,18 @@ scripts/                          # embedded PostgreSQL & dev runner
 Template master ada di `docs/template/sdd.xlsx` (layout mengikuti contoh timesheet resmi, datanya sudah dibersihkan). Untuk mengganti format, timpa file tersebut dengan template baru yang struktur selnya sama, lalu sesuaikan `src/lib/excel/generate.ts` bila posisi sel berubah.
 
 Script `node scripts/build-template.cjs` dapat dipakai untuk membuat ulang template bersih dari file contoh di `Example-document/` (folder ini tidak ikut di-commit karena berisi data pribadi).
+
+## Template Surat Pernyataan Kehadiran
+
+Template master ada di `docs/template/surat-pernyataan.docx` (sudah dibersihkan dari data pribadi, memakai placeholder transparan untuk tanda tangan). Generate surat mengambil data dari entri timesheet pada periode terkait.
+
+Untuk membuat ulang template dari file contoh:
+
+```bash
+node scripts/build-surat-template.cjs
+```
+
+Script tersebut menyalin gaya/stylesheet dari file contoh, mengganti isi dokumen dengan placeholder, dan menghapus nama serta gambar tanda tangan pribadi. Folder `Example-document/` tidak ikut di-commit.
 
 ## Catatan Implementasi
 

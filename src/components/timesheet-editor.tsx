@@ -112,6 +112,25 @@ function formatDateParts(year: number, month: number, day: number) {
   };
 }
 
+async function downloadResponse(
+  response: Response,
+  fallback: string
+): Promise<string> {
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const filename = match ? decodeURIComponent(match[1]) : fallback;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return filename;
+}
+
 export default function TimesheetEditor({
   userName,
   templates,
@@ -133,6 +152,7 @@ export default function TimesheetEditor({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [generatingSurat, setGeneratingSurat] = useState(false);
   const [importing, setImporting] = useState(false);
   const [preview, setPreview] = useState<DigiHcPreviewRow[] | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
@@ -322,25 +342,43 @@ export default function TimesheetEditor({
         setError(data.error ?? "Gagal membuat file Excel.");
         return;
       }
-      const blob = await response.blob();
-      const disposition = response.headers.get("Content-Disposition") ?? "";
-      const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
-      const filename = match
-        ? decodeURIComponent(match[1])
-        : `Timesheet_${timesheet.year}_${timesheet.month}.xlsx`;
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      const filename = await downloadResponse(
+        response,
+        `Timesheet_${timesheet.year}_${timesheet.month}.xlsx`
+      );
       setMessage(`File ${filename} berhasil dibuat.`);
     } catch {
       setError("Terjadi kesalahan saat membuat file Excel.");
     } finally {
       setGenerating(false);
+    }
+  }
+
+  async function generateSurat() {
+    setError(null);
+    setMessage(null);
+    const saved = await save();
+    if (!saved) return;
+    setGeneratingSurat(true);
+    try {
+      const response = await fetch(
+        `/api/timesheets/${timesheet.id}/generate-surat`,
+        { method: "POST" }
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error ?? "Gagal membuat Surat Pernyataan Kehadiran.");
+        return;
+      }
+      const filename = await downloadResponse(
+        response,
+        `Surat Pernyataan Kehadiran - ${userName}.docx`
+      );
+      setMessage(`File ${filename} berhasil dibuat.`);
+    } catch {
+      setError("Terjadi kesalahan saat membuat Surat Pernyataan Kehadiran.");
+    } finally {
+      setGeneratingSurat(false);
     }
   }
 
@@ -417,14 +455,14 @@ export default function TimesheetEditor({
               accept="application/pdf,.pdf"
               className="hidden"
               onChange={onImportPdf}
-              disabled={importing || saving || generating}
+              disabled={importing || saving || generating || generatingSurat}
             />
           </label>
           <button
             type="button"
             className="btn-secondary"
             onClick={save}
-            disabled={saving || generating}
+            disabled={saving || generating || generatingSurat}
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
@@ -432,15 +470,23 @@ export default function TimesheetEditor({
             type="button"
             className="btn-primary"
             onClick={generate}
-            disabled={saving || generating}
+            disabled={saving || generating || generatingSurat}
           >
             {generating ? "Membuat..." : "Generate Excel"}
           </button>
           <button
             type="button"
+            className="btn-secondary"
+            onClick={generateSurat}
+            disabled={saving || generating || generatingSurat}
+          >
+            {generatingSurat ? "Membuat..." : "Generate Surat"}
+          </button>
+          <button
+            type="button"
             className="btn-danger"
             onClick={remove}
-            disabled={saving || generating}
+            disabled={saving || generating || generatingSurat}
           >
             Hapus
           </button>
