@@ -28,20 +28,69 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 | PDF | pdf-parse (impor laporan DigiHC) |
 | Database lokal | `embedded-postgres` (tanpa perlu install PostgreSQL) |
 
-## Menjalankan
+## Instalasi di Lingkungan Lokal
 
-Prasyarat: **Node.js 20+** dan npm.
+Panduan ini menjalankan aplikasi beserta database PostgreSQL lokal (embedded) di komputer sendiri, tanpa perlu meng-install PostgreSQL secara terpisah.
+
+### 1. Prasyarat
+
+- **Node.js 20+** dan **npm** (cek dengan `node -v` dan `npm -v`).
+- **Git** untuk meng-clone repositori.
+- Port **3000** (aplikasi) dan **5433** (PostgreSQL embedded) tidak dipakai proses lain.
+
+### 2. Clone repositori
+
+```bash
+git clone https://github.com/hadipsy27/Timesheet-BNI.git
+cd Timesheet-BNI
+```
+
+### 3. Install dependensi
 
 ```bash
 npm install
-copy .env.example .env   # PowerShell/Windows (Linux/macOS: cp .env.example .env)
-npm run db:migrate       # membuat database lokal + menerapkan migrasi
-npm run dev              # menjalankan PostgreSQL lokal + Next.js
 ```
 
-Buka <http://localhost:3000>, lalu daftar akun baru.
+> Jika npm memblokir install script (npm 11+), jalankan:
+> `npm install-scripts approve --all && npm rebuild`
 
-Opsional, buat akun demo:
+### 4. Siapkan file environment
+
+Salin template `.env.example` menjadi `.env`:
+
+```bash
+# Windows (PowerShell)
+copy .env.example .env
+
+# Linux/macOS
+cp .env.example .env
+```
+
+Buka `.env`, lalu sesuaikan minimal:
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/timesheet?schema=public"
+AUTH_SECRET="ganti-dengan-string-acak-minimal-32-karakter"
+AUTH_URL="http://localhost:3000"
+```
+
+Buat `AUTH_SECRET` acak (opsional, bisa juga isi manual):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Biarkan `DATABASE_URL` seperti di atas untuk memakai PostgreSQL embedded. Untuk memakai Supabase, lihat bagian [Menggunakan Supabase](#menggunakan-supabase-postgresql).
+
+### 5. Terapkan skema database
+
+```bash
+npm run db:migrate
+```
+
+Perintah ini menyalakan PostgreSQL embedded sementara (jika perlu), membuat database `timesheet`, lalu menerapkan seluruh migrasi Prisma.
+
+### 6. (Opsional) Buat akun demo
 
 ```bash
 npm run db:seed
@@ -49,8 +98,32 @@ npm run db:seed
 # Password: password123
 ```
 
-> Jika npm memblokir install script (npm 11+), jalankan:
-> `npm install-scripts approve --all && npm rebuild`
+### 7. Jalankan aplikasi
+
+```bash
+npm run dev
+```
+
+Perintah ini otomatis menyalakan PostgreSQL embedded lalu Next.js. Buka <http://localhost:3000>, lalu daftar akun baru atau login dengan akun demo.
+
+### 8. Build untuk produksi (opsional)
+
+```bash
+npm run build
+npm start
+```
+
+Database harus sudah aktif sebelum `npm start` dijalankan.
+
+### Troubleshooting lokal
+
+| Masalah | Solusi |
+|---|---|
+| `EPERM ... query_engine-windows.dll.node` saat build | Hentikan dulu proses `npm run dev`/Node lain yang memakai folder project, lalu ulangi `npm run build`. |
+| Port 3000 sudah dipakai | Hentikan aplikasi lain di port tersebut, atau jalankan `npm run dev:next -- -p 3001` (sesuaikan `AUTH_URL`). |
+| Install script diblokir npm | `npm install-scripts approve --all && npm rebuild` |
+| Database gagal dibuat | Pastikan port 5433 bebas dan folder project punya izin tulis; hapus folder data embedded jika ada lalu ulangi `npm run db:migrate`. |
+| Login gagal setelah ganti `.env` | Hentikan lalu jalankan ulang `npm run dev` agar variabel environment terbaca. |
 
 ## Menggunakan Supabase (PostgreSQL)
 
