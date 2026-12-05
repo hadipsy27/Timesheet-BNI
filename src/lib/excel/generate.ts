@@ -479,6 +479,24 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     ws.mergeCells(range);
   }
 
+  // 6a. Area gambar tanda tangan digabung dan di-center: Pemohon C:G,
+  //     Diperiksa H:K, Disetujui L:M (baris di antara judul dan nama).
+  const signatureBodyTop = signRow + 1;
+  const signatureBodyBottom = namesRow - 1;
+  for (const range of [
+    `C${signatureBodyTop}:G${signatureBodyBottom}`,
+    `H${signatureBodyTop}:K${signatureBodyBottom}`,
+    `L${signatureBodyTop}:M${signatureBodyBottom}`,
+  ]) {
+    ws.mergeCells(range);
+    const master = ws.getCell(range.split(":")[0]);
+    master.alignment = {
+      ...(master.alignment ?? {}),
+      horizontal: "center",
+      vertical: "middle",
+    };
+  }
+
   // 6b. Rekap dan tanda tangan diisi terlebih dahulu; border diterapkan
   //     setelah semua nilai ada (lihat langkah 8a).
 
