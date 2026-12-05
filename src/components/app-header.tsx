@@ -21,15 +21,10 @@ export default function AppHeader({
         <div className="flex items-center gap-3">
           <Link
             href="/dashboard"
+            aria-label="Timesheet App"
             className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white"
           >
             T
-          </Link>
-          <Link
-            href="/dashboard"
-            className="hidden text-sm font-semibold text-slate-900 transition hover:text-brand-700 sm:block"
-          >
-            Timesheet App
           </Link>
           <nav className="ml-2 flex items-center gap-1">
             <Link href="/dashboard" className={linkClass(active === "dashboard")}>
