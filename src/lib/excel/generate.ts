@@ -86,12 +86,23 @@ function cellHasValue(cell: ExcelJS.Cell): boolean {
   return true;
 }
 
-/**
- * Menegaskan border tipis penuh pada baris yang berisi data, dan membersihkan
- * border pada baris kosong. Dengan begitu hanya bagian timesheet yang terisi
- * yang tampil ber-border.
- */
-function applyBordersToUsedRows(
+function setCellBorder(cell: ExcelJS.Cell, enabled: boolean) {
+  // Ganti objek style (bukan memutasi) agar style yang dipakai bersama
+  // antar baris tidak ikut berubah.
+  cell.style = {
+    ...(cell.style ?? {}),
+    border: enabled
+      ? {
+          top: { style: "thin" },
+          bottom: { style: "thin" },
+          left: { style: "thin" },
+          right: { style: "thin" },
+        }
+      : undefined,
+  };
+}
+
+function clearBorders(
   ws: ExcelJS.Worksheet,
   topRow: number,
   bottomRow: number,
@@ -100,31 +111,43 @@ function applyBordersToUsedRows(
 ) {
   for (let row = topRow; row <= bottomRow; row += 1) {
     const sheetRow = ws.getRow(row);
-    let hasValue = false;
     for (let column = leftColumn; column <= rightColumn; column += 1) {
-      if (cellHasValue(sheetRow.getCell(column))) {
-        hasValue = true;
-        break;
-      }
+      setCellBorder(sheetRow.getCell(column), false);
     }
+  }
+}
 
+function borderRange(
+  ws: ExcelJS.Worksheet,
+  topRow: number,
+  bottomRow: number,
+  leftColumn: number,
+  rightColumn: number
+) {
+  for (let row = topRow; row <= bottomRow; row += 1) {
+    const sheetRow = ws.getRow(row);
     for (let column = leftColumn; column <= rightColumn; column += 1) {
-      const cell = sheetRow.getCell(column);
-      // Ganti objek style (bukan memutasi) agar style yang dipakai bersama
-      // antar baris tidak ikut berubah.
-      cell.style = {
-        ...(cell.style ?? {}),
-        border: hasValue
-          ? {
-              top: { style: "thin" },
-              bottom: { style: "thin" },
-              left: { style: "thin" },
-              right: { style: "thin" },
-            }
-          : undefined,
+      sheetRow.getCell(column).border = {
+        top: { style: "thin" },
+        bottom: { style: "thin" },
+        left: { style: "thin" },
+        right: { style: "thin" },
       };
     }
   }
+}
+
+function rowHasValue(
+  ws: ExcelJS.Worksheet,
+  row: number,
+  leftColumn: number,
+  rightColumn: number
+): boolean {
+  const sheetRow = ws.getRow(row);
+  for (let column = leftColumn; column <= rightColumn; column += 1) {
+    if (cellHasValue(sheetRow.getCell(column))) return true;
+  }
+  return false;
 }
 
 function clearMergesFromRow(ws: ExcelJS.Worksheet, fromRow: number) {
@@ -485,9 +508,23 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     profile.approverName || "Markus Adrian Karjadi"
   }`;
 
-  // 8a. Border penuh hanya untuk baris timesheet yang berisi data. Baris
-  //     kosong (termasuk ruang kosong tanda tangan) dibersihkan bordernya.
-  applyBordersToUsedRows(ws, 10, namesRow, 1, ACTIVITY_END_COLUMN);
+  // 8a. Bersihkan border seluruh area cetak, lalu terapkan border penuh
+  //     hanya pada bagian yang diminta.
+  clearBorders(ws, 10, namesRow, 1, ACTIVITY_END_COLUMN);
+
+  // Header dan baris tanggal yang berisi data: border penuh A:R.
+  for (let row = 10; row <= lastDataRow; row += 1) {
+    if (rowHasValue(ws, row, 1, ACTIVITY_END_COLUMN)) {
+      borderRange(ws, row, row, 1, ACTIVITY_END_COLUMN);
+    }
+  }
+
+  // Baris Jumlah: hanya kolom status kehadiran (F:J).
+  borderRange(ws, summaryRow, summaryRow, 6, 10);
+
+  // Tanda tangan: hanya kolom Pemohon (C:G), Diperiksa (H:K), dan
+  // Disetujui (L:M).
+  borderRange(ws, signRow, namesRow, 3, 13);
 
   // 8b. Beri latar abu-abu pada kegiatan Sabtu/Minggu/cuti.
   for (const rowNumber of grayActivityRows) {
