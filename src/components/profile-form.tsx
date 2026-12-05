@@ -169,7 +169,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
             className="input"
             value={form.divisi}
             onChange={(event) => update("divisi", event.target.value)}
-            placeholder="ADV"
           />
         </div>
         <div>
@@ -181,7 +180,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
             className="input"
             value={form.departemen}
             onChange={(event) => update("departemen", event.target.value)}
-            placeholder="ITG"
           />
         </div>
         <div>
@@ -193,7 +191,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
             className="input"
             value={form.kelompok}
             onChange={(event) => update("kelompok", event.target.value)}
-            placeholder="ITG2"
           />
         </div>
       </div>
@@ -216,7 +213,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               required
               value={form.examinerName}
               onChange={(event) => update("examinerName", event.target.value)}
-              placeholder="Nama lengkap pemeriksa"
             />
           </div>
           <div>
@@ -229,7 +225,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               required
               value={form.approverName}
               onChange={(event) => update("approverName", event.target.value)}
-              placeholder="Nama lengkap penyetuju"
             />
           </div>
         </div>

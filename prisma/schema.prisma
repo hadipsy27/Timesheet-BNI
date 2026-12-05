@@ -16,8 +16,8 @@ model User {
   divisi          String?
   departemen      String?
   kelompok        String?
-  examinerName    String      @default("Rizky dellireza")
-  approverName    String      @default("Markus Adrian Karjadi")
+  examinerName    String      @default("")
+  approverName    String      @default("")
   defaultTemplate String      @default("sdd")
   signatureImage  String?     @db.Text
   createdAt       DateTime    @default(now())
