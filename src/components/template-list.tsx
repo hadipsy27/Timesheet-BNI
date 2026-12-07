@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { alertError, toastSuccess } from "@/lib/swal";
 import type { TimesheetTemplate } from "@/lib/templates";
 
 export default function TemplateList({
@@ -14,12 +15,8 @@ export default function TemplateList({
   const router = useRouter();
   const [current, setCurrent] = useState(defaultTemplate);
   const [loading, setLoading] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   async function choose(id: string) {
-    setMessage(null);
-    setError(null);
     setLoading(id);
     try {
       const response = await fetch("/api/preferences", {
@@ -29,14 +26,14 @@ export default function TemplateList({
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error ?? "Gagal menyimpan template default.");
+        await alertError(data.error ?? "Gagal menyimpan template default.");
         return;
       }
       setCurrent(id);
-      setMessage("Template default berhasil diperbarui.");
+      await toastSuccess("Template default berhasil diperbarui.");
       router.refresh();
     } catch {
-      setError("Terjadi kesalahan. Coba lagi.");
+      await alertError("Terjadi kesalahan. Coba lagi.");
     } finally {
       setLoading(null);
     }
@@ -44,17 +41,6 @@ export default function TemplateList({
 
   return (
     <div>
-      {message ? (
-        <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          {message}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-
       <div className="grid gap-4 sm:grid-cols-2">
         {templates.map((template) => {
           const active = current === template.id;

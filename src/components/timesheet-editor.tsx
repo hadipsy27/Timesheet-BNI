@@ -9,6 +9,7 @@ import {
   periodLabel,
 } from "@/lib/dates";
 import { getHoliday, holidayLabel, type Holiday } from "@/lib/holidays";
+import { alertError, confirmDelete, toastSuccess } from "@/lib/swal";
 import type { TimesheetTemplate } from "@/lib/templates";
 
 type Entry = {
@@ -151,8 +152,6 @@ export default function TimesheetEditor({
   );
   const [template, setTemplate] = useState(timesheet.template);
   const [status, setStatus] = useState(timesheet.status);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatingSurat, setGeneratingSurat] = useState(false);
@@ -248,8 +247,6 @@ export default function TimesheetEditor({
     event.target.value = "";
     if (!file) return;
 
-    setMessage(null);
-    setError(null);
     setPreview(null);
     setImportWarnings([]);
     setImporting(true);
@@ -262,7 +259,7 @@ export default function TimesheetEditor({
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error ?? "Gagal membaca PDF DigiHC.");
+        await alertError(data.error ?? "Gagal membaca PDF DigiHC.");
         return;
       }
       setPreview(data.rows ?? []);
@@ -274,7 +271,7 @@ export default function TimesheetEditor({
         ]);
       }
     } catch {
-      setError("Terjadi kesalahan saat membaca PDF.");
+      await alertError("Terjadi kesalahan saat membaca PDF.");
     } finally {
       setImporting(false);
     }
@@ -303,8 +300,9 @@ export default function TimesheetEditor({
 
     setPreview(null);
     setImportWarnings([]);
-    setMessage(
-      `Data DigiHC diterapkan ke ${applicable.length} tanggal. Klik Simpan untuk menyimpan perubahan.`
+    void toastSuccess(
+      "Data DigiHC diterapkan.",
+      `${applicable.length} tanggal terisi. Klik Simpan untuk menyimpan perubahan.`
     );
   }
 
@@ -326,11 +324,9 @@ export default function TimesheetEditor({
     };
   }
 
-  async function save(): Promise<boolean> {
-    setMessage(null);
-    setError(null);
+  async function save(notify = true): Promise<boolean> {
     if (invalidRows.size > 0) {
-      setError(
+      await alertError(
         "Jam masuk dan jam pulang harus diisi berpasangan. Periksa baris yang ditandai merah."
       );
       return false;
@@ -344,18 +340,21 @@ export default function TimesheetEditor({
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error ?? "Gagal menyimpan timesheet.");
+        await alertError(data.error ?? "Gagal menyimpan timesheet.");
         return false;
       }
-      setMessage(
-        incompleteRows.size > 0
-          ? "Timesheet berhasil disimpan. Baris tanpa jam kerja dibiarkan kosong."
-          : "Timesheet berhasil disimpan."
-      );
+      if (notify) {
+        await toastSuccess(
+          "Timesheet berhasil disimpan.",
+          incompleteRows.size > 0
+            ? "Baris tanpa jam kerja dibiarkan kosong."
+            : undefined
+        );
+      }
       router.refresh();
       return true;
     } catch {
-      setError("Terjadi kesalahan saat menyimpan.");
+      await alertError("Terjadi kesalahan saat menyimpan.");
       return false;
     } finally {
       setSaving(false);
@@ -363,9 +362,7 @@ export default function TimesheetEditor({
   }
 
   async function generate() {
-    setError(null);
-    setMessage(null);
-    const saved = await save();
+    const saved = await save(false);
     if (!saved) return;
     setGenerating(true);
     try {
@@ -375,25 +372,23 @@ export default function TimesheetEditor({
       );
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(data.error ?? "Gagal membuat file Excel.");
+        await alertError(data.error ?? "Gagal membuat file Excel.");
         return;
       }
       const filename = await downloadResponse(
         response,
         `Timesheet_${timesheet.year}_${timesheet.month}.xlsx`
       );
-      setMessage(`File ${filename} berhasil dibuat.`);
+      await toastSuccess(`File ${filename} berhasil dibuat.`);
     } catch {
-      setError("Terjadi kesalahan saat membuat file Excel.");
+      await alertError("Terjadi kesalahan saat membuat file Excel.");
     } finally {
       setGenerating(false);
     }
   }
 
   async function generateSurat() {
-    setError(null);
-    setMessage(null);
-    const saved = await save();
+    const saved = await save(false);
     if (!saved) return;
     setGeneratingSurat(true);
     try {
@@ -403,31 +398,34 @@ export default function TimesheetEditor({
       );
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(data.error ?? "Gagal membuat Surat Pernyataan Kehadiran.");
+        await alertError(data.error ?? "Gagal membuat Surat Pernyataan Kehadiran.");
         return;
       }
       const filename = await downloadResponse(
         response,
         `Surat Pernyataan Kehadiran - ${userName}.docx`
       );
-      setMessage(`File ${filename} berhasil dibuat.`);
+      await toastSuccess(`File ${filename} berhasil dibuat.`);
     } catch {
-      setError("Terjadi kesalahan saat membuat Surat Pernyataan Kehadiran.");
+      await alertError("Terjadi kesalahan saat membuat Surat Pernyataan Kehadiran.");
     } finally {
       setGeneratingSurat(false);
     }
   }
 
   async function remove() {
-    if (!window.confirm("Hapus timesheet ini beserta seluruh entrinya?")) return;
-    setError(null);
+    const confirmed = await confirmDelete(
+      "Timesheet ini beserta seluruh entrinya akan dihapus permanen."
+    );
+    if (!confirmed) return;
     const response = await fetch(`/api/timesheets/${timesheet.id}`, {
       method: "DELETE",
     });
     if (!response.ok) {
-      setError("Gagal menghapus timesheet.");
+      await alertError("Gagal menghapus timesheet.");
       return;
     }
+    await toastSuccess("Timesheet berhasil dihapus.");
     router.push("/dashboard");
     router.refresh();
   }
@@ -497,7 +495,7 @@ export default function TimesheetEditor({
           <button
             type="button"
             className="btn-secondary"
-            onClick={save}
+            onClick={() => save()}
             disabled={saving || generating || generatingSurat}
           >
             {saving ? "Menyimpan..." : "Simpan"}
@@ -528,17 +526,6 @@ export default function TimesheetEditor({
           </button>
         </div>
       </div>
-
-      {message ? (
-        <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          {message}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
 
       {preview ? (
         <div className="card mb-4 p-4">

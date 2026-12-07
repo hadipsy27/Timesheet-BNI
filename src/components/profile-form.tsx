@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { alertError, toastSuccess } from "@/lib/swal";
 
 type Profile = {
   name: string;
@@ -56,8 +57,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
   const [signature, setSignature] = useState<string | null>(
     profile.signatureImage ?? null
   );
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   function update(key: keyof typeof form, value: string) {
@@ -68,31 +67,28 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setError(null);
     if (!["image/png", "image/jpeg"].includes(file.type)) {
-      setError("Tanda tangan harus berupa gambar PNG atau JPG.");
+      await alertError("Tanda tangan harus berupa gambar PNG atau JPG.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Ukuran gambar maksimal 5 MB.");
+      await alertError("Ukuran gambar maksimal 5 MB.");
       return;
     }
     try {
       const dataUrl = await resizeSignature(file);
       if (dataUrl.length > 2_400_000) {
-        setError("Gambar terlalu besar setelah diproses. Coba gambar lain.");
+        await alertError("Gambar terlalu besar setelah diproses. Coba gambar lain.");
         return;
       }
       setSignature(dataUrl);
     } catch {
-      setError("Gagal membaca gambar. Coba lagi.");
+      await alertError("Gagal membaca gambar. Coba lagi.");
     }
   }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setMessage(null);
-    setError(null);
     setLoading(true);
     try {
       const response = await fetch("/api/profile", {
@@ -102,13 +98,13 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error ?? "Gagal menyimpan profil.");
+        await alertError(data.error ?? "Gagal menyimpan profil.");
         return;
       }
-      setMessage("Profil berhasil disimpan.");
+      await toastSuccess("Profil berhasil disimpan.");
       router.refresh();
     } catch {
-      setError("Terjadi kesalahan. Coba lagi.");
+      await alertError("Terjadi kesalahan. Coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -116,17 +112,6 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      {message ? (
-        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          {message}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-
       <div>
         <label className="label">Email</label>
         <input className="input" value={profile.email} disabled />

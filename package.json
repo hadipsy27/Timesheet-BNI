@@ -23,6 +23,7 @@
     "pdf-parse": "^2.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sweetalert2": "^11.26.26",
     "zod": "^3.25.0"
   },
   "devDependencies": {

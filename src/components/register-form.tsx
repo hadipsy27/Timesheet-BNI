@@ -3,18 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { alertError, toastSuccess } from "@/lib/swal";
 
 export default function RegisterForm() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const response = await fetch("/api/register", {
@@ -24,9 +23,10 @@ export default function RegisterForm() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error ?? "Registrasi gagal.");
+        await alertError(data.error ?? "Registrasi gagal.");
         return;
       }
+      await toastSuccess("Akun berhasil dibuat.");
       const result = await signIn("credentials", {
         email,
         password,
@@ -39,7 +39,7 @@ export default function RegisterForm() {
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Terjadi kesalahan. Coba lagi.");
+      await alertError("Terjadi kesalahan. Coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -47,11 +47,6 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      {error ? (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
       <div>
         <label className="label" htmlFor="name">
           Nama lengkap

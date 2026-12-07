@@ -22,7 +22,7 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 | Bagian | Teknologi |
 |---|---|
 | Framework | Next.js 15 (App Router) + TypeScript |
-| UI | Tailwind CSS |
+| UI | Tailwind CSS + SweetAlert2 |
 | Database | PostgreSQL (lokal embedded atau Supabase) |
 | ORM | Prisma |
 | Auth | Auth.js (NextAuth v5, credentials + JWT) |

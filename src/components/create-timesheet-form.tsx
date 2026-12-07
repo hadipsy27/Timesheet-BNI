@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MONTH_NAMES_ID } from "@/lib/dates";
+import { alertError, toastSuccess } from "@/lib/swal";
 import type { TimesheetTemplate } from "@/lib/templates";
 
 export default function CreateTimesheetForm({
@@ -17,14 +18,12 @@ export default function CreateTimesheetForm({
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const [template, setTemplate] = useState(defaultTemplate);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const years = [now.getFullYear() + 1, now.getFullYear(), now.getFullYear() - 1];
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const response = await fetch("/api/timesheets", {
@@ -34,13 +33,14 @@ export default function CreateTimesheetForm({
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error ?? "Gagal membuat timesheet.");
+        await alertError(data.error ?? "Gagal membuat timesheet.");
         return;
       }
+      await toastSuccess("Timesheet berhasil dibuat.");
       router.push(`/dashboard/timesheets/${data.timesheet.id}`);
       router.refresh();
     } catch {
-      setError("Terjadi kesalahan. Coba lagi.");
+      await alertError("Terjadi kesalahan. Coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -48,11 +48,6 @@ export default function CreateTimesheetForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      {error ? (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="month">

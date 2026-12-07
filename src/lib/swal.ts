@@ -1,0 +1,55 @@
+"use client";
+
+import Swal from "sweetalert2";
+
+const BRAND = "#1c67f0";
+const DANGER = "#dc2626";
+
+const toast = Swal.mixin({
+  toast: true,
+  position: "top-end",
+  showConfirmButton: false,
+  timer: 2800,
+  timerProgressBar: true,
+  didOpen: (element) => {
+    element.addEventListener("mouseenter", Swal.stopTimer);
+    element.addEventListener("mouseleave", Swal.resumeTimer);
+  },
+});
+
+export function toastSuccess(title: string, text?: string) {
+  return toast.fire({ icon: "success", title, text });
+}
+
+export function toastError(title: string, text?: string) {
+  return toast.fire({ icon: "error", title, text });
+}
+
+export function alertError(text: string, title = "Terjadi Kesalahan") {
+  return Swal.fire({
+    icon: "error",
+    title,
+    text,
+    confirmButtonText: "Tutup",
+    confirmButtonColor: BRAND,
+  });
+}
+
+export async function confirmDelete(
+  text: string,
+  title = "Hapus timesheet?"
+): Promise<boolean> {
+  const result = await Swal.fire({
+    icon: "warning",
+    title,
+    text,
+    showCancelButton: true,
+    confirmButtonText: "Ya, hapus",
+    cancelButtonText: "Batal",
+    confirmButtonColor: DANGER,
+    cancelButtonColor: "#64748b",
+    reverseButtons: true,
+    focusCancel: true,
+  });
+  return result.isConfirmed;
+}

@@ -3,17 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { alertError } from "@/lib/swal";
 
 export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const result = await signIn("credentials", {
@@ -22,13 +21,13 @@ export default function LoginForm() {
         redirect: false,
       });
       if (result?.error) {
-        setError("Email atau password salah.");
+        await alertError("Email atau password salah.");
         return;
       }
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Terjadi kesalahan. Coba lagi.");
+      await alertError("Terjadi kesalahan. Coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -36,11 +35,6 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      {error ? (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
       <div>
         <label className="label" htmlFor="email">
           Email
