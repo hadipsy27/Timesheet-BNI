@@ -610,8 +610,9 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
     );
     row.height = Math.max(14.4, lines * 14.4);
 
-    // Hanya Sabtu/Minggu yang diberi latar abu-abu penuh satu baris.
-    if (weekday === 0 || weekday === 6) {
+    // Sabtu/Minggu serta hari libur nasional/cuti bersama diberi latar
+    // abu-abu penuh satu baris.
+    if (isNonWorking) {
       grayActivityRows.add(rowNumber);
     }
   }
