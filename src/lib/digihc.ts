@@ -188,9 +188,12 @@ export async function parseDigiHcPdf(
           const checkIn = keepTimes ? inTime : null;
           const checkOut = keepTimes ? outTime : null;
 
-          if (status === "H" && !checkOut) {
+          if (
+            (status === "H" || status === "L") &&
+            Boolean(inTime) !== Boolean(outTime)
+          ) {
             warnings.push(
-              `${parsedDate.date}: jam pulang tidak tercatat di PDF, isi manual bila perlu.`
+              `${parsedDate.date}: jam masuk/pulang belum lengkap, baris akan ditandai merah tetapi tetap bisa disimpan/diekspor.`
             );
           }
 

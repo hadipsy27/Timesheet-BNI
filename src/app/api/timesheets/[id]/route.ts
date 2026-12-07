@@ -47,24 +47,6 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (!entry.date.startsWith(prefix)) {
       return jsonError("Tanggal tidak termasuk periode timesheet.", 422);
     }
-    const status = entry.status || null;
-    const clearTime = status === "C" || status === "I" || status === "S";
-    if (!clearTime) {
-      const hasIn = Boolean(entry.checkIn);
-      const hasOut = Boolean(entry.checkOut);
-      if (hasIn !== hasOut) {
-        return jsonError(
-          `Jam masuk dan jam pulang harus diisi berpasangan (${entry.date}).`,
-          422
-        );
-      }
-      if ((hasIn || hasOut) && !status) {
-        return jsonError(
-          `Status kehadiran wajib diisi jika jam kerja diisi (${entry.date}).`,
-          422
-        );
-      }
-    }
   }
 
   await prisma.$transaction([

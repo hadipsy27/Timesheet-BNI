@@ -193,8 +193,9 @@ export default function TimesheetEditor({
     [rows]
   );
 
-  // Baris yang wajib dilengkapi sebelum menyimpan: jam masuk dan jam pulang
-  // harus diisi berpasangan. Status C/I/S tidak memakai jam kerja.
+  // Baris yang ditandai merah sebagai pengingat: jam masuk dan jam pulang
+  // belum berpasangan, atau jam terisi tetapi status belum dipilih. Baris
+  // bertanda merah tetap boleh disimpan dan diekspor.
   const invalidRows = useMemo(() => {
     const invalid = new Set<number>();
     for (const row of rows) {
@@ -213,14 +214,16 @@ export default function TimesheetEditor({
   }, [rows]);
 
   // Baris Hadir/Lembur tanpa jam tetap boleh kosong (mis. cuti atau tanggal
-  // merah), tetapi ditandai merah sebagai pengingat.
+  // merah), tetapi ditandai merah sebagai pengingat. Baris yang sudah berisi
+  // Kegiatan tidak ditandai karena Kegiatan boleh diisi tanpa jam kerja.
   const incompleteRows = useMemo(() => {
     const incomplete = new Set<number>();
     for (const row of rows) {
       if (
         (row.status === "H" || row.status === "L") &&
         !row.checkIn &&
-        !row.checkOut
+        !row.checkOut &&
+        !row.activity
       ) {
         incomplete.add(row.day);
       }
@@ -287,8 +290,11 @@ export default function TimesheetEditor({
         const item = byDate.get(row.date);
         if (!item || !item.status) return row;
         if (item.status === "C" || item.status === "I" || item.status === "S") {
+          // Kegiatan dan kolom lain tetap dipertahankan.
           return { ...row, status: item.status, checkIn: "", checkOut: "" };
         }
+        // Terapkan jam yang tersedia meskipun pasangannya belum ada; baris
+        // akan ditandai merah tetapi tetap bisa disimpan/diekspor.
         return {
           ...row,
           status: item.status,
@@ -325,12 +331,6 @@ export default function TimesheetEditor({
   }
 
   async function save(notify = true): Promise<boolean> {
-    if (invalidRows.size > 0) {
-      await alertError(
-        "Jam masuk dan jam pulang harus diisi berpasangan. Periksa baris yang ditandai merah."
-      );
-      return false;
-    }
     setSaving(true);
     try {
       const response = await fetch(`/api/timesheets/${timesheet.id}`, {
@@ -346,8 +346,8 @@ export default function TimesheetEditor({
       if (notify) {
         await toastSuccess(
           "Timesheet berhasil disimpan.",
-          incompleteRows.size > 0
-            ? "Baris tanpa jam kerja dibiarkan kosong."
+          invalidRows.size > 0 || incompleteRows.size > 0
+            ? "Baris bertanda merah tetap bisa dilengkapi dan disimpan nanti."
             : undefined
         );
       }
