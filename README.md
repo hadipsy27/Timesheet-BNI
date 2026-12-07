@@ -200,6 +200,30 @@ prisma/schema.prisma
 scripts/                          # embedded PostgreSQL & dev runner
 ```
 
+## Auto-Hapus Timesheet (Vercel Cron)
+
+Setiap **tanggal 10 pukul 00.00 WIB**, **semua timesheet sebelum bulan berjalan** dihapus otomatis untuk seluruh user. Contoh: pada 10 Desember 2026, timesheet **Januari–November 2026** (dan semua tahun sebelumnya) dihapus. Timesheet bulan Desember 2026 tetap disimpan.
+
+- Endpoint: `src/app/api/cron/cleanup-timesheets/route.ts`
+- Jadwal: `vercel.json` → `0 17 9 * *` (UTC), artinya 00.00 WIB tanggal 10.
+- Logika bulan berjalan: `src/lib/timesheet-cleanup.ts` (zona waktu `Asia/Jakarta`).
+- Entri harian ikut terhapus karena relasi `onDelete: Cascade`.
+
+Tambahkan environment variable berikut di **Vercel** (Project → Settings → Environment Variables):
+
+```env
+CRON_SECRET="string-acak-minimal-16-karakter"
+```
+
+Vercel Cron otomatis mengirim header `Authorization: Bearer <CRON_SECRET>`. Untuk menguji tanpa menghapus data:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" \
+  "https://timesheet-bni.vercel.app/api/cron/cleanup-timesheets?dryRun=1"
+```
+
+Respons `dryRun` hanya menampilkan periode dan jumlah timesheet yang akan dihapus.
+
 ## Template Excel
 
 Template master ada di `docs/template/sdd.xlsx` (layout mengikuti contoh timesheet resmi, datanya sudah dibersihkan). Untuk mengganti format, timpa file tersebut dengan template baru yang struktur selnya sama, lalu sesuaikan `src/lib/excel/generate.ts` bila posisi sel berubah.
