@@ -25,6 +25,10 @@ export function toastError(title: string, text?: string) {
   return toast.fire({ icon: "error", title, text });
 }
 
+export function toastInfo(title: string, text?: string) {
+  return toast.fire({ icon: "info", title, text });
+}
+
 export function alertError(text: string, title = "Terjadi Kesalahan") {
   return Swal.fire({
     icon: "error",

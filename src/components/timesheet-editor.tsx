@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   daysInMonth,
@@ -9,7 +9,7 @@ import {
   periodLabel,
 } from "@/lib/dates";
 import { getHoliday, holidayLabel, type Holiday } from "@/lib/holidays";
-import { alertError, confirmDelete, toastSuccess } from "@/lib/swal";
+import { alertError, confirmDelete, toastInfo, toastSuccess } from "@/lib/swal";
 import type { TimesheetTemplate } from "@/lib/templates";
 
 type Entry = {
@@ -159,6 +159,16 @@ export default function TimesheetEditor({
   const [preview, setPreview] = useState<DigiHcPreviewRow[] | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
+  // Baris yang berubah sejak simpan terakhir: date -> versi edit. Hanya baris
+  // ini yang dikirim ke API sehingga penyimpanan menjadi granular dan tidak
+  // menulis ulang seluruh bulan setiap kali menyimpan.
+  const dirtyEntriesRef = useRef<Map<string, number>>(new Map());
+  const editVersionRef = useRef(0);
+  const savedMetaRef = useRef({
+    template: timesheet.template,
+    status: timesheet.status,
+  });
+
   const summary = useMemo(() => {
     const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
     let totalMinutes = 0;
@@ -231,7 +241,19 @@ export default function TimesheetEditor({
     return incomplete;
   }, [rows]);
 
+  function markEntryDirty(date: string) {
+    editVersionRef.current += 1;
+    dirtyEntriesRef.current.set(date, editVersionRef.current);
+  }
+
   function updateRow(day: number, patch: Partial<Row>) {
+    const target = rows.find((row) => row.day === day);
+    if (!target) return;
+    const changed = (Object.keys(patch) as (keyof Row)[]).some(
+      (key) => patch[key] !== target[key]
+    );
+    if (!changed) return;
+    markEntryDirty(target.date);
     setRows((current) =>
       current.map((row) => (row.day === day ? { ...row, ...patch } : row))
     );
@@ -285,24 +307,36 @@ export default function TimesheetEditor({
     const applicable = preview.filter((row) => row.status !== null);
     const byDate = new Map(applicable.map((row) => [row.date, row]));
 
-    setRows((current) =>
-      current.map((row) => {
-        const item = byDate.get(row.date);
-        if (!item || !item.status) return row;
-        if (item.status === "C" || item.status === "I" || item.status === "S") {
-          // Kegiatan dan kolom lain tetap dipertahankan.
-          return { ...row, status: item.status, checkIn: "", checkOut: "" };
-        }
-        // Terapkan jam yang tersedia meskipun pasangannya belum ada; baris
-        // akan ditandai merah tetapi tetap bisa disimpan/diekspor.
-        return {
-          ...row,
-          status: item.status,
-          checkIn: item.checkIn ?? row.checkIn,
-          checkOut: item.checkOut ?? row.checkOut,
-        };
-      })
-    );
+    const changedDates: string[] = [];
+    const nextRows = rows.map((row) => {
+      const item = byDate.get(row.date);
+      if (!item || !item.status) return row;
+
+      const next: Row =
+        item.status === "C" || item.status === "I" || item.status === "S"
+          ? // Kegiatan dan kolom lain tetap dipertahankan.
+            { ...row, status: item.status, checkIn: "", checkOut: "" }
+          : // Terapkan jam yang tersedia meskipun pasangannya belum ada; baris
+            // akan ditandai merah tetapi tetap bisa disimpan/diekspor.
+            {
+              ...row,
+              status: item.status,
+              checkIn: item.checkIn ?? row.checkIn,
+              checkOut: item.checkOut ?? row.checkOut,
+            };
+
+      if (
+        next.status !== row.status ||
+        next.checkIn !== row.checkIn ||
+        next.checkOut !== row.checkOut
+      ) {
+        changedDates.push(row.date);
+      }
+      return next;
+    });
+
+    setRows(nextRows);
+    for (const date of changedDates) markEntryDirty(date);
 
     setPreview(null);
     setImportWarnings([]);
@@ -312,37 +346,60 @@ export default function TimesheetEditor({
     );
   }
 
-  function payload() {
+  function entryPayload(row: Row) {
     return {
-      template,
-      status,
-      entries: rows.map((row) => ({
-        date: row.date,
-        checkIn: row.checkIn || null,
-        checkOut: row.checkOut || null,
-        status: row.status || null,
-        project: row.project || null,
-        projectCode: row.projectCode || null,
-        aipFitur: row.aipFitur || null,
-        aplikasiTerdampak: row.aplikasiTerdampak || null,
-        activity: row.activity || null,
-      })),
+      date: row.date,
+      checkIn: row.checkIn || null,
+      checkOut: row.checkOut || null,
+      status: row.status || null,
+      project: row.project || null,
+      projectCode: row.projectCode || null,
+      aipFitur: row.aipFitur || null,
+      aplikasiTerdampak: row.aplikasiTerdampak || null,
+      activity: row.activity || null,
     };
   }
 
   async function save(notify = true): Promise<boolean> {
+    const dirtySnapshot = new Map(dirtyEntriesRef.current);
+    const metaSnapshot = { template, status };
+    const metaChanged =
+      metaSnapshot.template !== savedMetaRef.current.template ||
+      metaSnapshot.status !== savedMetaRef.current.status;
+
+    if (dirtySnapshot.size === 0 && !metaChanged) {
+      if (notify) await toastInfo("Tidak ada perubahan untuk disimpan.");
+      return true;
+    }
+
+    // Hanya baris yang berubah sejak simpan terakhir yang dikirim. Baris lain
+    // dibiarkan apa adanya di database.
+    const entries = rows
+      .filter((row) => dirtySnapshot.has(row.date))
+      .map(entryPayload);
+
     setSaving(true);
     try {
       const response = await fetch(`/api/timesheets/${timesheet.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload()),
+        body: JSON.stringify({
+          ...(metaChanged ? metaSnapshot : {}),
+          entries,
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         await alertError(data.error ?? "Gagal menyimpan timesheet.");
         return false;
       }
+      // Hapus hanya baris yang belum diedit lagi selama request berjalan.
+      for (const [date, version] of dirtySnapshot) {
+        if (dirtyEntriesRef.current.get(date) === version) {
+          dirtyEntriesRef.current.delete(date);
+        }
+      }
+      savedMetaRef.current = metaSnapshot;
       if (notify) {
         await toastSuccess(
           "Timesheet berhasil disimpan.",
