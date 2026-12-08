@@ -32,7 +32,7 @@ model Timesheet {
   year      Int
   code      String
   template  String           @default("sdd")
-  status    String           @default("DRAFT")
+  status    String           @default("DRAFT") // tidak dipakai (fitur Final/Draft dihapus)
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)

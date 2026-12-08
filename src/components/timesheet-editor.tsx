@@ -29,7 +29,6 @@ type Timesheet = {
   month: number;
   year: number;
   template: string;
-  status: string;
 };
 
 type Row = {
@@ -151,7 +150,6 @@ export default function TimesheetEditor({
     buildRows(timesheet, initialEntries)
   );
   const [template, setTemplate] = useState(timesheet.template);
-  const [status, setStatus] = useState(timesheet.status);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatingSurat, setGeneratingSurat] = useState(false);
@@ -164,10 +162,7 @@ export default function TimesheetEditor({
   // menulis ulang seluruh bulan setiap kali menyimpan.
   const dirtyEntriesRef = useRef<Map<string, number>>(new Map());
   const editVersionRef = useRef(0);
-  const savedMetaRef = useRef({
-    template: timesheet.template,
-    status: timesheet.status,
-  });
+  const savedTemplateRef = useRef(timesheet.template);
 
   const summary = useMemo(() => {
     const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
@@ -362,12 +357,10 @@ export default function TimesheetEditor({
 
   async function save(notify = true): Promise<boolean> {
     const dirtySnapshot = new Map(dirtyEntriesRef.current);
-    const metaSnapshot = { template, status };
-    const metaChanged =
-      metaSnapshot.template !== savedMetaRef.current.template ||
-      metaSnapshot.status !== savedMetaRef.current.status;
+    const templateSnapshot = template;
+    const templateChanged = templateSnapshot !== savedTemplateRef.current;
 
-    if (dirtySnapshot.size === 0 && !metaChanged) {
+    if (dirtySnapshot.size === 0 && !templateChanged) {
       if (notify) await toastInfo("Tidak ada perubahan untuk disimpan.");
       return true;
     }
@@ -384,7 +377,7 @@ export default function TimesheetEditor({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(metaChanged ? metaSnapshot : {}),
+          ...(templateChanged ? { template: templateSnapshot } : {}),
           entries,
         }),
       });
@@ -399,7 +392,7 @@ export default function TimesheetEditor({
           dirtyEntriesRef.current.delete(date);
         }
       }
-      savedMetaRef.current = metaSnapshot;
+      savedTemplateRef.current = templateSnapshot;
       if (notify) {
         await toastSuccess(
           "Timesheet berhasil disimpan.",
@@ -487,10 +480,6 @@ export default function TimesheetEditor({
     router.refresh();
   }
 
-  async function toggleFinal() {
-    setStatus((current) => (current === "FINAL" ? "DRAFT" : "FINAL"));
-  }
-
   return (
     <div>
       <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
@@ -506,8 +495,7 @@ export default function TimesheetEditor({
             Timesheet {periodLabel(timesheet.month, timesheet.year)}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {userName} · {rows.length} hari · {holidayCount} hari libur · Status{" "}
-            {status === "FINAL" ? "Final" : "Draft"}
+            {userName} · {rows.length} hari · {holidayCount} hari libur
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -528,13 +516,6 @@ export default function TimesheetEditor({
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={toggleFinal}
-          >
-            {status === "FINAL" ? "Jadikan draft" : "Tandai final"}
-          </button>
           <label
             className={`btn-secondary cursor-pointer ${
               importing ? "pointer-events-none opacity-60" : ""

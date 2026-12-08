@@ -132,15 +132,6 @@ export default async function DashboardPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span
-                          className={`badge ${
-                            item.status === "FINAL"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {item.status === "FINAL" ? "Final" : "Draft"}
-                        </span>
                         <span className="text-slate-400">→</span>
                       </div>
                     </Link>

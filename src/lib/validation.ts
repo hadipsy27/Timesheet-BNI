@@ -75,7 +75,6 @@ export const entrySchema = z.object({
 
 export const timesheetUpdateSchema = z.object({
   template: z.string().trim().max(50).optional(),
-  status: z.enum(["DRAFT", "FINAL"]).optional(),
   entries: z.array(entrySchema).max(31).optional(),
 });
 

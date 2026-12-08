@@ -54,7 +54,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       where: { id: timesheet.id },
       data: {
         template: parsed.data.template ?? timesheet.template,
-        status: parsed.data.status ?? timesheet.status,
       },
     }),
     ...entries.map((entry) => {

@@ -392,7 +392,7 @@ model Timesheet {
   month      Int              // 1-12
   year       Int
   code       String           // teks bebas, mis. "SDD"
-  status     String           @default("DRAFT") // DRAFT | FINAL
+  status     String           @default("DRAFT") // tidak dipakai (fitur Final/Draft dihapus)
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
   user       User             @relation(fields: [userId], references: [id])
