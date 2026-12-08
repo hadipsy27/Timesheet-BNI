@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   daysInMonth,
@@ -167,6 +167,96 @@ export default function TimesheetEditor({
   // Versi terakhir timesheet yang diketahui client. Dikirim ke API agar server
   // menolak simpan dari tab/perangkat yang datanya sudah kedaluwarsa.
   const updatedAtRef = useRef(timesheet.updatedAt);
+  const [staleNotice, setStaleNotice] = useState(false);
+  const staleRef = useRef(false);
+  const savingRef = useRef(false);
+  const syncEpochRef = useRef(0);
+  const conflictOpenRef = useRef(false);
+  const stalePromptedRef = useRef(false);
+  const syncChannelRef = useRef<BroadcastChannel | null>(null);
+
+  function showConflict(message?: string, force = false) {
+    if (conflictOpenRef.current) return;
+    if (!force && stalePromptedRef.current) return;
+    stalePromptedRef.current = true;
+    conflictOpenRef.current = true;
+    void alertConflict(
+      message ??
+        "Timesheet sudah diubah di tab/perangkat lain. Muat ulang halaman untuk melihat data terbaru."
+    ).finally(() => {
+      conflictOpenRef.current = false;
+    });
+  }
+
+  function flagStale() {
+    if (staleRef.current) return;
+    staleRef.current = true;
+    setStaleNotice(true);
+    void toastInfo(
+      "Timesheet sudah diubah di tab/perangkat lain.",
+      "Muat ulang halaman sebelum mengubah data."
+    );
+  }
+
+  useEffect(() => {
+    let active = true;
+    const channel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel(`timesheet-sync-${timesheet.id}`)
+        : null;
+    syncChannelRef.current = channel;
+
+    if (channel) {
+      channel.onmessage = (event: MessageEvent) => {
+        const next = event.data?.updatedAt;
+        if (typeof next === "string" && next !== updatedAtRef.current) {
+          flagStale();
+        }
+      };
+    }
+
+    async function checkVersion() {
+      if (savingRef.current) return;
+      if (document.visibilityState !== "visible") return;
+      const epoch = syncEpochRef.current;
+      try {
+        const response = await fetch(
+          `/api/timesheets/${timesheet.id}/version`,
+          { cache: "no-store" }
+        );
+        if (!response.ok) return;
+        const data = await response.json().catch(() => ({}));
+        // Abaikan hasil yang sudah kedaluwarsa karena ada simpan lokal.
+        if (!active || epoch !== syncEpochRef.current) return;
+        if (
+          typeof data.updatedAt === "string" &&
+          data.updatedAt !== updatedAtRef.current
+        ) {
+          flagStale();
+        }
+      } catch {
+        // Abaikan gangguan jaringan sementara; pengecekan akan diulang.
+      }
+    }
+
+    void checkVersion();
+    const interval = window.setInterval(() => void checkVersion(), 8000);
+    const onFocus = () => void checkVersion();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void checkVersion();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      channel?.close();
+      syncChannelRef.current = null;
+    };
+  }, [timesheet.id]);
 
   const summary = useMemo(() => {
     const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
@@ -360,6 +450,11 @@ export default function TimesheetEditor({
   }
 
   async function save(notify = true): Promise<boolean> {
+    if (staleRef.current) {
+      showConflict(undefined, true);
+      return false;
+    }
+
     const dirtySnapshot = new Map(dirtyEntriesRef.current);
     const templateSnapshot = template;
     const templateChanged = templateSnapshot !== savedTemplateRef.current;
@@ -375,6 +470,7 @@ export default function TimesheetEditor({
       .filter((row) => dirtySnapshot.has(row.date))
       .map(entryPayload);
 
+    savingRef.current = true;
     setSaving(true);
     try {
       const response = await fetch(`/api/timesheets/${timesheet.id}`, {
@@ -388,10 +484,8 @@ export default function TimesheetEditor({
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 409) {
-        await alertConflict(
-          data.error ??
-            "Timesheet sudah diubah di tab/perangkat lain. Muat ulang halaman untuk melihat data terbaru."
-        );
+        flagStale();
+        showConflict(data.error, true);
         return false;
       }
       if (!response.ok) {
@@ -399,7 +493,11 @@ export default function TimesheetEditor({
         return false;
       }
       if (typeof data.timesheet?.updatedAt === "string") {
+        syncEpochRef.current += 1;
         updatedAtRef.current = data.timesheet.updatedAt;
+        syncChannelRef.current?.postMessage({
+          updatedAt: data.timesheet.updatedAt,
+        });
       }
       // Hapus hanya baris yang belum diedit lagi selama request berjalan.
       for (const [date, version] of dirtySnapshot) {
@@ -422,6 +520,7 @@ export default function TimesheetEditor({
       await alertError("Terjadi kesalahan saat menyimpan.");
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -580,6 +679,27 @@ export default function TimesheetEditor({
         </div>
       </div>
 
+      {staleNotice ? (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-amber-900">
+              Timesheet sudah diubah di tab/perangkat lain
+            </p>
+            <p className="mt-1 text-xs text-amber-800">
+              Muat ulang halaman untuk melihat data terbaru sebelum mengubah atau
+              menyimpan.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary shrink-0"
+            onClick={() => window.location.reload()}
+          >
+            Muat ulang
+          </button>
+        </div>
+      ) : null}
+
       {preview ? (
         <div className="card mb-4 p-4">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
@@ -700,7 +820,12 @@ export default function TimesheetEditor({
         ))}
       </div>
 
-      <div className="card overflow-hidden">
+      <div
+        className="card overflow-hidden"
+        onFocusCapture={() => {
+          if (staleRef.current) showConflict();
+        }}
+      >
         <div className="max-h-[70vh] overflow-auto">
           <table className="min-w-[1360px] w-full border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">

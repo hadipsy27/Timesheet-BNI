@@ -30,6 +30,10 @@ Konteks: saat menyimpan, aplikasi sebelumnya mengirim **seluruh baris (28–31 h
 - Jika versi sudah berbeda, server membalas **409** dan tidak menulis entri apa pun.
 - Jika `updatedAt` tidak dikirim, server membalas **428**.
 - Client menampilkan dialog "Data sudah berubah" dengan opsi **Muat ulang**.
+- Deteksi lebih awal tanpa menunggu Simpan:
+  - **BroadcastChannel** memberi tahu tab lain di browser yang sama seketika setelah simpan berhasil.
+  - **Polling ringan** ke `GET /api/timesheets/[id]/version` setiap 8 detik, saat tab kembali fokus, dan saat tab kembali terlihat.
+  - Saat terdeteksi, muncul banner + toast; begitu pengguna mencoba mengubah sel atau menyimpan, muncul dialog konflik.
 - Setelah simpan berhasil, client memperbarui `updatedAtRef` dari respons server.
 - Melindungi dari kasus dua tab/perangkat membuka timesheet yang sama.
 
