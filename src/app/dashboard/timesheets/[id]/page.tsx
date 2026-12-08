@@ -39,6 +39,7 @@ export default async function TimesheetPage({
             month: timesheet.month,
             year: timesheet.year,
             template: timesheet.template,
+            updatedAt: timesheet.updatedAt.toISOString(),
           }}
           initialEntries={timesheet.entries.map((entry) => ({
             date: dateKey(entry.date),

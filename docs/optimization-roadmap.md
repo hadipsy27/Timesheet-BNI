@@ -23,10 +23,21 @@ Konteks: saat menyimpan, aplikasi sebelumnya mengirim **seluruh baris (28–31 h
 
 ## Ide 3 — Optimistic concurrency (cegah tab lama menimpa data baru)
 
-- Simpan `updatedAt` versi terakhir yang dilihat client.
-- Saat PATCH, server menolak (409) jika `updatedAt` di database sudah berbeda.
-- Client menampilkan konflik dan opsi memuat ulang data.
+**Status: DITERAPKAN (8 Desember 2026)**
+
+- Client menyimpan `updatedAt` terakhir (`updatedAtRef`) dan mengirimkannya pada setiap PATCH.
+- Server melakukan `updateMany` dengan syarat `id` + `updatedAt` yang sama, lalu menaikkan `updatedAt` secara atomik di dalam transaksi.
+- Jika versi sudah berbeda, server membalas **409** dan tidak menulis entri apa pun.
+- Jika `updatedAt` tidak dikirim, server membalas **428**.
+- Client menampilkan dialog "Data sudah berubah" dengan opsi **Muat ulang**.
+- Setelah simpan berhasil, client memperbarui `updatedAtRef` dari respons server.
 - Melindungi dari kasus dua tab/perangkat membuka timesheet yang sama.
+
+Catatan pengujian:
+- PATCH dengan `updatedAt` benar → 200, `updatedAt` berubah.
+- PATCH berikutnya memakai `updatedAt` lama → 409, tidak ada entri yang ikut tertulis.
+- PATCH dengan `updatedAt` terbaru → 200.
+- PATCH tanpa `updatedAt` → 428.
 
 ## Ide 4 — Jangan buat record kosong
 

@@ -57,3 +57,21 @@ export async function confirmDelete(
   });
   return result.isConfirmed;
 }
+
+export async function alertConflict(
+  text: string,
+  title = "Data sudah berubah"
+): Promise<void> {
+  const result = await Swal.fire({
+    icon: "warning",
+    title,
+    text,
+    showCancelButton: true,
+    confirmButtonText: "Muat ulang",
+    cancelButtonText: "Tutup",
+    confirmButtonColor: BRAND,
+    cancelButtonColor: "#64748b",
+    reverseButtons: true,
+  });
+  if (result.isConfirmed) window.location.reload();
+}

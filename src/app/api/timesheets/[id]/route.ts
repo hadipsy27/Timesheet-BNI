@@ -49,50 +49,82 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
   }
 
-  await prisma.$transaction([
-    prisma.timesheet.update({
-      where: { id: timesheet.id },
-      data: {
-        template: parsed.data.template ?? timesheet.template,
-      },
-    }),
-    ...entries.map((entry) => {
-      const status = entry.status || null;
-      const clearTime = status === "C" || status === "I" || status === "S";
-      return prisma.timesheetEntry.upsert({
-        where: {
-          timesheetId_date: {
-            timesheetId: timesheet.id,
-            date: new Date(`${entry.date}T00:00:00.000Z`),
-          },
-        },
-        create: {
-          timesheetId: timesheet.id,
-          date: new Date(`${entry.date}T00:00:00.000Z`),
-          checkIn: clearTime ? null : entry.checkIn || null,
-          checkOut: clearTime ? null : entry.checkOut || null,
-          status,
-          project: entry.project || null,
-          projectCode: entry.projectCode || null,
-          aipFitur: entry.aipFitur || null,
-          aplikasiTerdampak: entry.aplikasiTerdampak || null,
-          activity: entry.activity || null,
-        },
-        update: {
-          checkIn: clearTime ? null : entry.checkIn || null,
-          checkOut: clearTime ? null : entry.checkOut || null,
-          status,
-          project: entry.project || null,
-          projectCode: entry.projectCode || null,
-          aipFitur: entry.aipFitur || null,
-          aplikasiTerdampak: entry.aplikasiTerdampak || null,
-          activity: entry.activity || null,
+  if (!parsed.data.updatedAt) {
+    return jsonError(
+      "Versi data tidak dikirim. Muat ulang halaman lalu coba lagi.",
+      428
+    );
+  }
+
+  const expectedUpdatedAt = new Date(parsed.data.updatedAt);
+  if (Number.isNaN(expectedUpdatedAt.getTime())) {
+    return jsonError("Versi data tidak valid.", 422);
+  }
+
+  const updated = await prisma.$transaction(
+    async (tx) => {
+      // Cek versi dan naikkan updatedAt secara atomik. Jika timesheet sudah
+      // diubah tab/perangkat lain, updateMany tidak mengenai baris apa pun.
+      const touched = await tx.timesheet.updateMany({
+        where: { id: timesheet.id, updatedAt: expectedUpdatedAt },
+        data: {
+          template: parsed.data.template ?? timesheet.template,
+          updatedAt: new Date(),
         },
       });
-    }),
-  ]);
+      if (touched.count === 0) return null;
 
-  const updated = await findOwned(timesheet.id, session.user.id);
+      for (const entry of entries) {
+        const status = entry.status || null;
+        const clearTime = status === "C" || status === "I" || status === "S";
+        await tx.timesheetEntry.upsert({
+          where: {
+            timesheetId_date: {
+              timesheetId: timesheet.id,
+              date: new Date(`${entry.date}T00:00:00.000Z`),
+            },
+          },
+          create: {
+            timesheetId: timesheet.id,
+            date: new Date(`${entry.date}T00:00:00.000Z`),
+            checkIn: clearTime ? null : entry.checkIn || null,
+            checkOut: clearTime ? null : entry.checkOut || null,
+            status,
+            project: entry.project || null,
+            projectCode: entry.projectCode || null,
+            aipFitur: entry.aipFitur || null,
+            aplikasiTerdampak: entry.aplikasiTerdampak || null,
+            activity: entry.activity || null,
+          },
+          update: {
+            checkIn: clearTime ? null : entry.checkIn || null,
+            checkOut: clearTime ? null : entry.checkOut || null,
+            status,
+            project: entry.project || null,
+            projectCode: entry.projectCode || null,
+            aipFitur: entry.aipFitur || null,
+            aplikasiTerdampak: entry.aplikasiTerdampak || null,
+            activity: entry.activity || null,
+          },
+        });
+      }
+
+      return tx.timesheet.findUnique({
+        where: { id: timesheet.id },
+        include: { entries: { orderBy: { date: "asc" } } },
+      });
+    },
+    // Beri ruang lebih untuk 31 upsert ke database eksternal.
+    { maxWait: 5000, timeout: 15000 }
+  );
+
+  if (!updated) {
+    return jsonError(
+      "Timesheet sudah diubah di tab/perangkat lain. Muat ulang halaman untuk melihat data terbaru.",
+      409
+    );
+  }
+
   return jsonOk({ timesheet: updated });
 }
 

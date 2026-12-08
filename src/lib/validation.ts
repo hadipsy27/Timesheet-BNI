@@ -76,6 +76,8 @@ export const entrySchema = z.object({
 export const timesheetUpdateSchema = z.object({
   template: z.string().trim().max(50).optional(),
   entries: z.array(entrySchema).max(31).optional(),
+  // Versi data yang dilihat client. Server menolak simpan jika sudah berubah.
+  updatedAt: z.string().datetime({ offset: true }).optional(),
 });
 
 export type EntryInput = z.infer<typeof entrySchema>;

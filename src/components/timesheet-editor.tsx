@@ -9,7 +9,7 @@ import {
   periodLabel,
 } from "@/lib/dates";
 import { getHoliday, holidayLabel, type Holiday } from "@/lib/holidays";
-import { alertError, confirmDelete, toastInfo, toastSuccess } from "@/lib/swal";
+import { alertConflict, alertError, confirmDelete, toastInfo, toastSuccess } from "@/lib/swal";
 import type { TimesheetTemplate } from "@/lib/templates";
 
 type Entry = {
@@ -29,6 +29,7 @@ type Timesheet = {
   month: number;
   year: number;
   template: string;
+  updatedAt: string;
 };
 
 type Row = {
@@ -163,6 +164,9 @@ export default function TimesheetEditor({
   const dirtyEntriesRef = useRef<Map<string, number>>(new Map());
   const editVersionRef = useRef(0);
   const savedTemplateRef = useRef(timesheet.template);
+  // Versi terakhir timesheet yang diketahui client. Dikirim ke API agar server
+  // menolak simpan dari tab/perangkat yang datanya sudah kedaluwarsa.
+  const updatedAtRef = useRef(timesheet.updatedAt);
 
   const summary = useMemo(() => {
     const counts: Record<string, number> = { H: 0, C: 0, I: 0, S: 0, L: 0 };
@@ -379,12 +383,23 @@ export default function TimesheetEditor({
         body: JSON.stringify({
           ...(templateChanged ? { template: templateSnapshot } : {}),
           entries,
+          updatedAt: updatedAtRef.current,
         }),
       });
       const data = await response.json().catch(() => ({}));
+      if (response.status === 409) {
+        await alertConflict(
+          data.error ??
+            "Timesheet sudah diubah di tab/perangkat lain. Muat ulang halaman untuk melihat data terbaru."
+        );
+        return false;
+      }
       if (!response.ok) {
         await alertError(data.error ?? "Gagal menyimpan timesheet.");
         return false;
+      }
+      if (typeof data.timesheet?.updatedAt === "string") {
+        updatedAtRef.current = data.timesheet.updatedAt;
       }
       // Hapus hanya baris yang belum diedit lagi selama request berjalan.
       for (const [date, version] of dirtySnapshot) {

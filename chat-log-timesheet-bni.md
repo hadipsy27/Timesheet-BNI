@@ -264,4 +264,4 @@ Script rebuild template:
 - Validasi tambahan Surat (nama approver kosong).
 - Notifikasi/peringatan jika ada baris merah sebelum generate Surat.
 - Unit test untuk parser DigiHC & mapping status.
-- Optimasi penyimpanan: lihat `docs/optimization-roadmap.md`. Ide #1 (granular save — hanya baris yang berubah yang dikirim) sudah diterapkan; ide #2 (auto-save), #3 (optimistic concurrency), dan #4 (skip record kosong) masih backlog.
+- Optimasi penyimpanan: lihat `docs/optimization-roadmap.md`. Ide #1 (granular save — hanya baris yang berubah yang dikirim) dan #3 (optimistic concurrency) sudah diterapkan; ide #2 (auto-save) dan #4 (skip record kosong) masih backlog.
