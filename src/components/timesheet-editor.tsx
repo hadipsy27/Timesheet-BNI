@@ -155,6 +155,7 @@ export default function TimesheetEditor({
   const [generating, setGenerating] = useState(false);
   const [generatingSurat, setGeneratingSurat] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [preview, setPreview] = useState<DigiHcPreviewRow[] | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
@@ -578,20 +579,28 @@ export default function TimesheetEditor({
   }
 
   async function remove() {
+    if (deleting) return;
     const confirmed = await confirmDelete(
       "Timesheet ini beserta seluruh entrinya akan dihapus permanen."
     );
     if (!confirmed) return;
-    const response = await fetch(`/api/timesheets/${timesheet.id}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      await alertError("Gagal menghapus timesheet.");
-      return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/timesheets/${timesheet.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        await alertError("Gagal menghapus timesheet.");
+        return;
+      }
+      await toastSuccess("Timesheet berhasil dihapus.");
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      await alertError("Terjadi kesalahan saat menghapus timesheet.");
+    } finally {
+      setDeleting(false);
     }
-    await toastSuccess("Timesheet berhasil dihapus.");
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
@@ -632,7 +641,7 @@ export default function TimesheetEditor({
           </div>
           <label
             className={`btn-secondary cursor-pointer ${
-              importing ? "pointer-events-none opacity-60" : ""
+              importing || deleting ? "pointer-events-none opacity-60" : ""
             }`}
           >
             {importing ? "Membaca PDF..." : "Impor DigiHC"}
@@ -641,14 +650,16 @@ export default function TimesheetEditor({
               accept="application/pdf,.pdf"
               className="hidden"
               onChange={onImportPdf}
-              disabled={importing || saving || generating || generatingSurat}
+              disabled={
+                deleting || importing || saving || generating || generatingSurat
+              }
             />
           </label>
           <button
             type="button"
             className="btn-secondary"
             onClick={() => save()}
-            disabled={saving || generating || generatingSurat}
+            disabled={deleting || saving || generating || generatingSurat}
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
@@ -656,7 +667,7 @@ export default function TimesheetEditor({
             type="button"
             className="btn-primary"
             onClick={generate}
-            disabled={saving || generating || generatingSurat}
+            disabled={deleting || saving || generating || generatingSurat}
           >
             {generating ? "Membuat..." : "Generate Excel"}
           </button>
@@ -664,7 +675,7 @@ export default function TimesheetEditor({
             type="button"
             className="btn-secondary"
             onClick={generateSurat}
-            disabled={saving || generating || generatingSurat}
+            disabled={deleting || saving || generating || generatingSurat}
           >
             {generatingSurat ? "Membuat..." : "Generate Surat"}
           </button>
@@ -672,9 +683,9 @@ export default function TimesheetEditor({
             type="button"
             className="btn-danger"
             onClick={remove}
-            disabled={saving || generating || generatingSurat}
+            disabled={deleting || saving || generating || generatingSurat}
           >
-            Hapus
+            {deleting ? "Menghapus..." : "Hapus"}
           </button>
         </div>
       </div>
