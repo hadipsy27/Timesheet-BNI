@@ -6,7 +6,7 @@ export default function AppHeader({
   active,
 }: {
   userName: string;
-  active: "dashboard" | "profile" | "templates";
+  active?: "dashboard" | "profile" | "templates";
 }) {
   const linkClass = (isActive: boolean) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition ${

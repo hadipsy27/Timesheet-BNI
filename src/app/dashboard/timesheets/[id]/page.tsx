@@ -29,7 +29,7 @@ export default async function TimesheetPage({
 
   return (
     <div className="min-h-screen">
-      <AppHeader userName={timesheet.user.name} active="dashboard" />
+      <AppHeader userName={timesheet.user.name} />
       <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6">
         <TimesheetEditor
           userName={timesheet.user.name}
