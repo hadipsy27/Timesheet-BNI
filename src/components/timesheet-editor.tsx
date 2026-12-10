@@ -685,7 +685,7 @@ export default function TimesheetEditor({
             onClick={generateSurat}
             disabled={deleting || saving || generating || generatingSurat}
           >
-            {generatingSurat ? "Membuat..." : "Generate Surat"}
+            {generatingSurat ? "Membuat..." : "Generate Surat Kehadiran"}
           </button>
           <button
             type="button"
