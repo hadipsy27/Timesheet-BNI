@@ -584,11 +584,22 @@ export async function generateWorkbook(input: GenerateInput): Promise<Buffer> {
       };
     }
 
-    row.getCell(PROJECT_COLUMN).value = entry?.project ?? null; // K
-    row.getCell(PROJECT_CODE_COLUMN).value = entry?.projectCode ?? null; // L
-    row.getCell(AIP_COLUMN).value = entry?.aipFitur ?? null; // M
-    row.getCell(APLIKASI_COLUMN).value =
-      entry?.aplikasiTerdampak ?? null; // N
+    // Project dan kolom terkait hanya diisi pada hari kerja, atau saat lembur
+    // di Sabtu/Minggu/hari libur. Selain itu dibiarkan kosong.
+    const allowAssignment =
+      !isNonWorking || status === "H" || status === "L";
+    row.getCell(PROJECT_COLUMN).value = allowAssignment
+      ? entry?.project ?? null
+      : null; // K
+    row.getCell(PROJECT_CODE_COLUMN).value = allowAssignment
+      ? entry?.projectCode ?? null
+      : null; // L
+    row.getCell(AIP_COLUMN).value = allowAssignment
+      ? entry?.aipFitur ?? null
+      : null; // M
+    row.getCell(APLIKASI_COLUMN).value = allowAssignment
+      ? entry?.aplikasiTerdampak ?? null
+      : null; // N
     row.getCell(ACTIVITY_COLUMN).value = entry?.activity ?? null; // O
 
     if (!entry?.activity) {

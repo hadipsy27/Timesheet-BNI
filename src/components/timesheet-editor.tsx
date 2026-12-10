@@ -74,6 +74,20 @@ const ASSIGNMENT_FIELDS: Array<{
   { key: "aplikasiTerdampak", label: "Aplikasi Terdampak" },
 ];
 
+// Project dan kolom terkait hanya berlaku pada hari kerja, atau saat lembur
+// di Sabtu/Minggu/hari libur (status Hadir di akhir pekan dihitung lembur).
+function isWorkingDay(row: Row) {
+  return row.weekday !== "Sabtu" && row.weekday !== "Minggu" && !row.holiday;
+}
+
+function allowsAssignment(row: Row) {
+  return isWorkingDay(row) || row.status === "H" || row.status === "L";
+}
+
+function fillStorageKey(timesheetId: string, field: AssignmentField) {
+  return `timesheet-fill:${timesheetId}:${field}`;
+}
+
 type DigiHcPreviewRow = {
   date: string;
   day: number;
@@ -179,6 +193,46 @@ export default function TimesheetEditor({
   const [fillHistory, setFillHistory] = useState<
     Partial<Record<AssignmentField, FillSnapshot>>
   >({});
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+
+  // Pulihkan riwayat isi otomatis agar tombol checkbox tetap bisa di-undo
+  // setelah halaman dimuat ulang atau data sudah tersimpan di database.
+  useEffect(() => {
+    try {
+      const current = rowsRef.current;
+      const restored: Partial<Record<AssignmentField, FillSnapshot>> = {};
+      for (const { key } of ASSIGNMENT_FIELDS) {
+        const raw = window.sessionStorage.getItem(
+          fillStorageKey(timesheet.id, key)
+        );
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as Partial<FillSnapshot>;
+        if (
+          typeof parsed.value !== "string" ||
+          !parsed.value ||
+          !Array.isArray(parsed.dates)
+        ) {
+          window.sessionStorage.removeItem(fillStorageKey(timesheet.id, key));
+          continue;
+        }
+        const dates = parsed.dates.filter((date) => {
+          const row = current.find((item) => item.date === date);
+          return row ? row[key] === parsed.value : false;
+        });
+        if (dates.length === 0) {
+          window.sessionStorage.removeItem(fillStorageKey(timesheet.id, key));
+          continue;
+        }
+        restored[key] = { value: parsed.value, dates };
+      }
+      if (Object.keys(restored).length > 0) {
+        setFillHistory((history) => ({ ...restored, ...history }));
+      }
+    } catch {
+      // Riwayat undo hanya pelengkap; abaikan bila storage tidak tersedia.
+    }
+  }, [timesheet.id]);
 
   // Baris yang berubah sejak simpan terakhir: date -> versi edit. Hanya baris
   // ini yang dikirim ke API sehingga penyimpanan menjadi granular dan tidak
@@ -314,6 +368,10 @@ export default function TimesheetEditor({
     [rows]
   );
 
+  // Sabtu, Minggu, dan hari libur hanya memakai Project/Project Code/AIP
+  // Fitur/Aplikasi Terdampak bila diisi lembur.
+  const workingRows = useMemo(() => rows.filter(allowsAssignment), [rows]);
+
   // Baris yang ditandai merah sebagai pengingat: jam masuk dan jam pulang
   // belum berpasangan, atau jam terisi tetapi status belum dipilih. Baris
   // bertanda merah tetap boleh disimpan dan diekspor.
@@ -402,11 +460,11 @@ export default function TimesheetEditor({
       return;
     }
 
-    const value = rows.find((row) => row[field].trim())?.[field].trim();
-    const targets = rows.filter((row) => !row[field].trim());
+    const value = workingRows.find((row) => row[field].trim())?.[field].trim();
+    const targets = workingRows.filter((row) => !row[field].trim());
     if (!value) return;
     if (targets.length === 0) {
-      void toastInfo("Semua baris pada kolom ini sudah terisi.");
+      void toastInfo("Semua hari kerja pada kolom ini sudah terisi.");
       return;
     }
 
@@ -420,6 +478,14 @@ export default function TimesheetEditor({
       ...current,
       [field]: { value, dates: targets.map((row) => row.date) },
     }));
+    try {
+      window.sessionStorage.setItem(
+        fillStorageKey(timesheet.id, field),
+        JSON.stringify({ value, dates: targets.map((row) => row.date) })
+      );
+    } catch {
+      // Riwayat undo tidak wajib tersedia.
+    }
     void toastSuccess(
       `${targets.length} baris diisi. Hilangkan centang untuk membatalkan.`
     );
@@ -446,6 +512,11 @@ export default function TimesheetEditor({
       delete next[field];
       return next;
     });
+    try {
+      window.sessionStorage.removeItem(fillStorageKey(timesheet.id, field));
+    } catch {
+      // Riwayat undo tidak wajib tersedia.
+    }
 
     if (targets.length === 0) return;
 
@@ -540,15 +611,16 @@ export default function TimesheetEditor({
   }
 
   function entryPayload(row: Row) {
+    const withAssignment = allowsAssignment(row);
     return {
       date: row.date,
       checkIn: row.checkIn || null,
       checkOut: row.checkOut || null,
       status: row.status || null,
-      project: row.project || null,
-      projectCode: row.projectCode || null,
-      aipFitur: row.aipFitur || null,
-      aplikasiTerdampak: row.aplikasiTerdampak || null,
+      project: withAssignment ? row.project || null : null,
+      projectCode: withAssignment ? row.projectCode || null : null,
+      aipFitur: withAssignment ? row.aipFitur || null : null,
+      aplikasiTerdampak: withAssignment ? row.aplikasiTerdampak || null : null,
       activity: row.activity || null,
     };
   }
@@ -961,8 +1033,8 @@ export default function TimesheetEditor({
                 {ASSIGNMENT_FIELDS.map(({ key, label }) => {
                   const filled = Boolean(fillHistory[key]);
                   const canFill =
-                    rows.some((row) => row[key].trim()) &&
-                    rows.some((row) => !row[key].trim());
+                    workingRows.some((row) => row[key].trim()) &&
+                    workingRows.some((row) => !row[key].trim());
                   return (
                     <th key={key} className="px-3 py-3">
                       <div className="flex items-center justify-between gap-3">
@@ -993,6 +1065,10 @@ export default function TimesheetEditor({
               {rows.map((row) => {
                 const weekend =
                   row.weekday === "Sabtu" || row.weekday === "Minggu";
+                const assignmentLocked = !allowsAssignment(row);
+                const assignmentTitle = assignmentLocked
+                  ? "Isi status Lembur terlebih dahulu untuk mengisi kolom ini"
+                  : undefined;
                 const invalid = invalidRows.has(row.day);
                 const incomplete = incompleteRows.has(row.day);
                 const marked = invalid || incomplete;
@@ -1077,8 +1153,15 @@ export default function TimesheetEditor({
                     </td>
                     <td className="px-3 py-2">
                       <input
-                        className="input w-[150px]"
-                        value={row.project}
+                        className="input w-[150px] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                        value={assignmentLocked ? "" : row.project}
+                        disabled={assignmentLocked}
+                        placeholder={assignmentLocked ? "—" : undefined}
+                        title={
+                          assignmentLocked
+                            ? "Isi status Lembur terlebih dahulu untuk mengisi kolom ini"
+                            : undefined
+                        }
                         onChange={(event) =>
                           updateRow(row.day, { project: event.target.value })
                         }
@@ -1086,8 +1169,15 @@ export default function TimesheetEditor({
                     </td>
                     <td className="px-3 py-2">
                       <input
-                        className="input w-[120px]"
-                        value={row.projectCode}
+                        className="input w-[120px] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                        value={assignmentLocked ? "" : row.projectCode}
+                        disabled={assignmentLocked}
+                        placeholder={assignmentLocked ? "—" : undefined}
+                        title={
+                          assignmentLocked
+                            ? "Isi status Lembur terlebih dahulu untuk mengisi kolom ini"
+                            : undefined
+                        }
                         onChange={(event) =>
                           updateRow(row.day, {
                             projectCode: event.target.value,
@@ -1097,8 +1187,15 @@ export default function TimesheetEditor({
                     </td>
                     <td className="px-3 py-2">
                       <input
-                        className="input w-[150px]"
-                        value={row.aipFitur}
+                        className="input w-[150px] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                        value={assignmentLocked ? "" : row.aipFitur}
+                        disabled={assignmentLocked}
+                        placeholder={assignmentLocked ? "—" : undefined}
+                        title={
+                          assignmentLocked
+                            ? "Isi status Lembur terlebih dahulu untuk mengisi kolom ini"
+                            : undefined
+                        }
                         onChange={(event) =>
                           updateRow(row.day, { aipFitur: event.target.value })
                         }
@@ -1106,9 +1203,16 @@ export default function TimesheetEditor({
                     </td>
                     <td className="px-3 py-2">
                       <input
-                        className="input w-[150px]"
-                        value={row.aplikasiTerdampak}
+                        className="input w-[150px] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                        value={assignmentLocked ? "" : row.aplikasiTerdampak}
+                        disabled={assignmentLocked}
                         maxLength={200}
+                        placeholder={assignmentLocked ? "—" : undefined}
+                        title={
+                          assignmentLocked
+                            ? "Isi status Lembur terlebih dahulu untuk mengisi kolom ini"
+                            : undefined
+                        }
                         onChange={(event) =>
                           updateRow(row.day, {
                             aplikasiTerdampak: event.target.value,
