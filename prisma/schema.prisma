@@ -41,6 +41,7 @@ model Timesheet {
 
   @@unique([userId, month, year])
   @@index([userId])
+  @@index([userId, year, month])
 }
 
 model TimesheetEntry {
