@@ -633,6 +633,31 @@ export default function TimesheetEditor({
     };
   }
 
+  // Baris Sabtu/Minggu/hari libur tanpa lembur yang masih menyimpan nilai
+  // project di database. Nilai ini ikut dikirim kosong saat menyimpan agar
+  // data lama benar-benar terhapus.
+  function hasStaleAssignment(row: Row) {
+    return (
+      !allowsAssignment(row) &&
+      Boolean(
+        row.project ||
+          row.projectCode ||
+          row.aipFitur ||
+          row.aplikasiTerdampak
+      )
+    );
+  }
+
+  function clearAssignmentValues(row: Row): Row {
+    return {
+      ...row,
+      project: "",
+      projectCode: "",
+      aipFitur: "",
+      aplikasiTerdampak: "",
+    };
+  }
+
   async function save(notify = true): Promise<boolean> {
     if (staleRef.current) {
       showConflict(undefined, true);
@@ -642,16 +667,23 @@ export default function TimesheetEditor({
     const dirtySnapshot = new Map(dirtyEntriesRef.current);
     const templateSnapshot = template;
     const templateChanged = templateSnapshot !== savedTemplateRef.current;
+    const staleDates = new Set(
+      rows.filter(hasStaleAssignment).map((row) => row.date)
+    );
 
-    if (dirtySnapshot.size === 0 && !templateChanged) {
+    if (
+      dirtySnapshot.size === 0 &&
+      !templateChanged &&
+      staleDates.size === 0
+    ) {
       if (notify) await toastInfo("Tidak ada perubahan untuk disimpan.");
       return true;
     }
 
-    // Hanya baris yang berubah sejak simpan terakhir yang dikirim. Baris lain
-    // dibiarkan apa adanya di database.
+    // Baris yang berubah dikirim, ditambah baris non-kerja yang masih punya
+    // nilai project lama supaya ikut dibersihkan di database.
     const entries = rows
-      .filter((row) => dirtySnapshot.has(row.date))
+      .filter((row) => dirtySnapshot.has(row.date) || staleDates.has(row.date))
       .map(entryPayload);
 
     savingRef.current = true;
@@ -690,6 +722,15 @@ export default function TimesheetEditor({
         }
       }
       savedTemplateRef.current = templateSnapshot;
+      if (staleDates.size > 0) {
+        setRows((current) =>
+          current.map((row) =>
+            staleDates.has(row.date) && hasStaleAssignment(row)
+              ? clearAssignmentValues(row)
+              : row
+          )
+        );
+      }
       if (notify) {
         await toastSuccess(
           "Timesheet berhasil disimpan.",
