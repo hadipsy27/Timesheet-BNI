@@ -56,6 +56,24 @@ const STATUS_OPTIONS = [
   { value: "L", label: "L · Lembur" },
 ];
 
+type AssignmentField =
+  | "project"
+  | "projectCode"
+  | "aipFitur"
+  | "aplikasiTerdampak";
+
+type FillSnapshot = { value: string; dates: string[] };
+
+const ASSIGNMENT_FIELDS: Array<{
+  key: AssignmentField;
+  label: string;
+}> = [
+  { key: "project", label: "Project" },
+  { key: "projectCode", label: "Project Code" },
+  { key: "aipFitur", label: "AIP Fitur" },
+  { key: "aplikasiTerdampak", label: "Aplikasi Terdampak" },
+];
+
 type DigiHcPreviewRow = {
   date: string;
   day: number;
@@ -158,6 +176,9 @@ export default function TimesheetEditor({
   const [deleting, setDeleting] = useState(false);
   const [preview, setPreview] = useState<DigiHcPreviewRow[] | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [fillHistory, setFillHistory] = useState<
+    Partial<Record<AssignmentField, FillSnapshot>>
+  >({});
 
   // Baris yang berubah sejak simpan terakhir: date -> versi edit. Hanya baris
   // ini yang dikirim ke API sehingga penyimpanan menjadi granular dan tidak
@@ -355,6 +376,88 @@ export default function TimesheetEditor({
       return;
     }
     updateRow(row.day, { status: value });
+  }
+
+  // Salin nilai pertama yang terisi pada satu kolom ke semua baris kosong.
+  function withColumnValue(
+    row: Row,
+    field: AssignmentField,
+    value: string
+  ): Row {
+    switch (field) {
+      case "project":
+        return { ...row, project: value };
+      case "projectCode":
+        return { ...row, projectCode: value };
+      case "aipFitur":
+        return { ...row, aipFitur: value };
+      case "aplikasiTerdampak":
+        return { ...row, aplikasiTerdampak: value };
+    }
+  }
+
+  function fillColumn(field: AssignmentField) {
+    if (staleRef.current) {
+      showConflict();
+      return;
+    }
+
+    const value = rows.find((row) => row[field].trim())?.[field].trim();
+    const targets = rows.filter((row) => !row[field].trim());
+    if (!value) return;
+    if (targets.length === 0) {
+      void toastInfo("Semua baris pada kolom ini sudah terisi.");
+      return;
+    }
+
+    for (const row of targets) markEntryDirty(row.date);
+    setRows((current) =>
+      current.map((row) =>
+        row[field].trim() ? row : withColumnValue(row, field, value)
+      )
+    );
+    setFillHistory((current) => ({
+      ...current,
+      [field]: { value, dates: targets.map((row) => row.date) },
+    }));
+    void toastSuccess(
+      `${targets.length} baris diisi. Hilangkan centang untuk membatalkan.`
+    );
+  }
+
+  // Batalkan pengisian otomatis terakhir pada satu kolom. Hanya sel yang masih
+  // berisi nilai hasil isi otomatis yang dikosongkan kembali.
+  function undoFill(field: AssignmentField) {
+    if (staleRef.current) {
+      showConflict();
+      return;
+    }
+
+    const history = fillHistory[field];
+    if (!history) return;
+
+    const dates = new Set(history.dates);
+    const targets = rows.filter(
+      (row) => dates.has(row.date) && row[field] === history.value
+    );
+
+    setFillHistory((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+
+    if (targets.length === 0) return;
+
+    for (const row of targets) markEntryDirty(row.date);
+    setRows((current) =>
+      current.map((row) =>
+        dates.has(row.date) && row[field] === history.value
+          ? withColumnValue(row, field, "")
+          : row
+      )
+    );
+    void toastInfo(`${targets.length} baris dikembalikan.`);
   }
 
   async function onImportPdf(event: React.ChangeEvent<HTMLInputElement>) {
@@ -855,10 +958,34 @@ export default function TimesheetEditor({
                 <th className="px-3 py-3">Pulang</th>
                 <th className="px-3 py-3">Total</th>
                 <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Project</th>
-                <th className="px-3 py-3">Project Code</th>
-                <th className="px-3 py-3">AIP Fitur</th>
-                <th className="px-3 py-3">Aplikasi Terdampak</th>
+                {ASSIGNMENT_FIELDS.map(({ key, label }) => {
+                  const filled = Boolean(fillHistory[key]);
+                  const canFill =
+                    rows.some((row) => row[key].trim()) &&
+                    rows.some((row) => !row[key].trim());
+                  return (
+                    <th key={key} className="px-3 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="whitespace-nowrap">{label}</span>
+                        <input
+                          type="checkbox"
+                          checked={filled}
+                          onChange={() =>
+                            filled ? undoFill(key) : fillColumn(key)
+                          }
+                          disabled={!filled && !canFill}
+                          aria-label={`Isi semua baris kosong ${label}`}
+                          title={
+                            filled
+                              ? "Hilangkan centang untuk membatalkan isi otomatis"
+                              : `Centang untuk menyalin nilai ${label} pertama ke semua baris kosong`
+                          }
+                          className="h-3.5 w-3.5 cursor-pointer accent-brand-600 disabled:cursor-not-allowed disabled:opacity-40"
+                        />
+                      </div>
+                    </th>
+                  );
+                })}
                 <th className="px-3 py-3">Kegiatan</th>
               </tr>
             </thead>
