@@ -23,6 +23,7 @@ model User {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   timesheets      Timesheet[]
+  timesheetArchives TimesheetArchive[]
 }
 
 model Timesheet {
@@ -58,4 +59,23 @@ model TimesheetEntry {
 
   @@unique([timesheetId, date])
   @@index([timesheetId])
+}
+
+/// Cadangan timesheet bulan berjalan yang dihapus, agar bisa dipulihkan.
+/// Hanya disimpan untuk periode bulan berjalan; otomatis dibersihkan oleh
+/// cron ketika periodenya sudah lewat.
+model TimesheetArchive {
+  id         String   @id @default(cuid())
+  userId     String
+  month      Int
+  year       Int
+  code       String
+  template   String   @default("sdd")
+  entries    Json
+  entryCount Int      @default(0)
+  deletedAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, year, month])
+  @@index([year, month])
 }

@@ -589,11 +589,19 @@ export default function TimesheetEditor({
       const response = await fetch(`/api/timesheets/${timesheet.id}`, {
         method: "DELETE",
       });
+      const data = (await response.json().catch(() => ({}))) as {
+        archived?: boolean;
+      };
       if (!response.ok) {
         await alertError("Gagal menghapus timesheet.");
         return;
       }
-      await toastSuccess("Timesheet berhasil dihapus.");
+      await toastSuccess(
+        "Timesheet berhasil dihapus.",
+        data.archived
+          ? "Data bulan berjalan masih bisa dipulihkan dari dashboard."
+          : undefined
+      );
       router.push("/dashboard");
       router.refresh();
     } catch {

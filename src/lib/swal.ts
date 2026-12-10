@@ -58,6 +58,26 @@ export async function confirmDelete(
   return result.isConfirmed;
 }
 
+export async function confirmAction(
+  text: string,
+  title = "Lanjutkan?",
+  confirmText = "Ya, lanjutkan"
+): Promise<boolean> {
+  const result = await Swal.fire({
+    icon: "question",
+    title,
+    text,
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: "Batal",
+    confirmButtonColor: BRAND,
+    cancelButtonColor: "#64748b",
+    reverseButtons: true,
+    focusCancel: true,
+  });
+  return result.isConfirmed;
+}
+
 export async function alertConflict(
   text: string,
   title = "Data sudah berubah"

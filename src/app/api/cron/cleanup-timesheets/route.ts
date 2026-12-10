@@ -4,6 +4,10 @@ import {
   currentMonthInJakarta,
   deleteTimesheetsBeforePeriod,
 } from "@/lib/timesheet-cleanup";
+import {
+  countArchivesBeforePeriod,
+  deleteArchivesBeforePeriod,
+} from "@/lib/timesheet-archive";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,26 +42,36 @@ export async function GET(request: Request) {
 
   try {
     if (dryRun) {
-      const count = await countTimesheetsBeforePeriod(before);
+      const [count, archives] = await Promise.all([
+        countTimesheetsBeforePeriod(before),
+        countArchivesBeforePeriod(before),
+      ]);
       return NextResponse.json({
         ok: true,
         dryRun: true,
         before,
         count,
+        archives,
       });
     }
 
-    const result = await deleteTimesheetsBeforePeriod(before);
+    const [result, archiveResult] = await Promise.all([
+      deleteTimesheetsBeforePeriod(before),
+      deleteArchivesBeforePeriod(before),
+    ]);
     console.log(
       `Auto-cleanup timesheet sebelum ${String(before.month).padStart(
         2,
         "0"
-      )}/${before.year}: ${result.count} timesheet dihapus.`
+      )}/${before.year}: ${result.count} timesheet dihapus, ${
+        archiveResult.count
+      } cadangan lama dibersihkan.`
     );
     return NextResponse.json({
       ok: true,
       before,
       deleted: result.count,
+      archivedDeleted: archiveResult.count,
     });
   } catch (error) {
     console.error("Auto-cleanup timesheet gagal:", error);

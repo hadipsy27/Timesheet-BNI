@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { timesheetUpdateSchema } from "@/lib/validation";
 import { firstIssue, jsonError, jsonOk } from "@/lib/api";
 import { getTemplate } from "@/lib/templates";
+import {
+  isCurrentPeriod,
+  serializeArchiveEntries,
+} from "@/lib/timesheet-archive";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -136,6 +139,31 @@ export async function DELETE(_request: Request, context: RouteContext) {
   const timesheet = await findOwned(id, session.user.id);
   if (!timesheet) return jsonError("Timesheet tidak ditemukan", 404);
 
-  await prisma.timesheet.delete({ where: { id: timesheet.id } });
-  return new NextResponse(null, { status: 204 });
+  // Timesheet bulan berjalan dicadangkan lebih dulu agar bisa dipulihkan,
+  // sedangkan periode lama tetap dihapus permanen.
+  const archived = isCurrentPeriod(timesheet.month, timesheet.year);
+
+  if (archived) {
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.timesheetArchive.create({
+          data: {
+            userId: timesheet.userId,
+            month: timesheet.month,
+            year: timesheet.year,
+            code: timesheet.code,
+            template: timesheet.template,
+            entryCount: timesheet.entries.length,
+            entries: serializeArchiveEntries(timesheet.entries),
+          },
+        });
+        await tx.timesheet.delete({ where: { id: timesheet.id } });
+      },
+      { maxWait: 5000, timeout: 15000 }
+    );
+  } else {
+    await prisma.timesheet.delete({ where: { id: timesheet.id } });
+  }
+
+  return jsonOk({ archived });
 }

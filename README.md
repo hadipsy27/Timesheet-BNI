@@ -12,6 +12,7 @@ Aplikasi web multi-user untuk mencatat aktivitas kerja harian dan menghasilkan f
 - **Deteksi hari libur**: menandai hari libur nasional dan cuti bersama (SKB 3 Menteri) pada tabel timesheet. Jika ada jam masuk di hari libur, statusnya dihitung **Lembur (L)**, bukan Hadir.
 - **Impor PDF DigiHC**: unggah laporan kehadiran DigiHC untuk mengisi otomatis jam masuk, jam pulang, dan status kehadiran (dengan pratinjau sebelum diterapkan). Jam pulang **21.30 atau lebih** otomatis dihitung **Lembur (L)**.
 - **Kegiatan fleksibel**: Kegiatan boleh diisi lebih dulu tanpa jam masuk/pulang. Impor DigiHC hanya memperbarui jam dan status tanpa menghapus Kegiatan. Jam yang belum berpasangan ditandai merah, tetapi tetap bisa disimpan dan diekspor.
+- **Pemulihan timesheet bulan berjalan**: timesheet periode bulan berjalan yang dihapus otomatis dicadangkan dan bisa dipulihkan beserta seluruh entrinya dari dashboard. Timesheet periode lama tetap dihapus permanen.
 - Validasi status dan jam kerja.
 - Generate Excel **template-based**: layout, logo, tanda tangan, merged cell, dan pengaturan cetak (A4 landscape, skala 55%, fit 1 halaman lebar) mengikuti template resmi.
 - **Surat Pernyataan Kehadiran**: generate surat `.docx` dari data timesheet (tanggal, hari, jam datang, jam pulang, keterangan) mengikuti template resmi, lengkap dengan tanda tangan pemohon. Lembur pada hari kerja ditulis **Hadir**; lembur di akhir pekan/hari libur tetap **Lembur**.
@@ -209,6 +210,17 @@ Setiap **tanggal 10 pukul 00.00 WIB**, **semua timesheet sebelum bulan berjalan*
 - Jadwal: `vercel.json` → `0 17 9 * *` (UTC), artinya 00.00 WIB tanggal 10.
 - Logika bulan berjalan: `src/lib/timesheet-cleanup.ts` (zona waktu `Asia/Jakarta`).
 - Entri harian ikut terhapus karena relasi `onDelete: Cascade`.
+- Cadangan lama (`TimesheetArchive`) yang periodenya sudah lewat ikut dibersihkan.
+
+### Pemulihan Timesheet Bulan Berjalan
+
+Saat pengguna menghapus timesheet **periode bulan berjalan**, data dicadangkan lebih dulu ke tabel `TimesheetArchive` (seluruh entri disimpan sebagai JSON). Cadangan tersebut muncul di dashboard pada panel **Data terhapus bulan ini** dan bisa dipulihkan kapan saja selama masih bulan berjalan.
+
+- Hapus timesheet periode lama → langsung permanen, tanpa cadangan.
+- Pulihkan → timesheet dan seluruh entri dibuat ulang, cadangan dihapus.
+- Pemulihan ditolak (409) jika timesheet periode tersebut sudah ada.
+- Cadangan otomatis dibersihkan oleh cron setelah bulan berjalan lewat.
+- Kode: `src/lib/timesheet-archive.ts`, API `src/app/api/timesheet-archives/[id]/route.ts`.
 
 Tambahkan environment variable berikut di **Vercel** (Project → Settings → Environment Variables):
 
@@ -223,7 +235,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
   "https://timesheet-bni.vercel.app/api/cron/cleanup-timesheets?dryRun=1"
 ```
 
-Respons `dryRun` hanya menampilkan periode dan jumlah timesheet yang akan dihapus.
+Respons `dryRun` menampilkan periode, jumlah timesheet yang akan dihapus (`count`), dan jumlah cadangan lama (`archives`).
 
 ## Template Excel
 

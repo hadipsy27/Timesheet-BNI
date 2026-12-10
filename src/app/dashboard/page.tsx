@@ -5,8 +5,10 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import AppHeader from "@/components/app-header";
 import CreateTimesheetForm from "@/components/create-timesheet-form";
+import RestoreTimesheetButton from "@/components/restore-timesheet-button";
 import { MONTH_NAMES_ID, periodLabel } from "@/lib/dates";
 import { TIMESHEET_TEMPLATES, templateName } from "@/lib/templates";
+import { listRestorableArchives } from "@/lib/timesheet-archive";
 
 export const metadata: Metadata = { title: "Timesheet — Timesheet App" };
 
@@ -14,15 +16,18 @@ export default async function DashboardPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      timesheets: {
-        orderBy: [{ year: "desc" }, { month: "desc" }],
-        include: { _count: { select: { entries: true } } },
+  const [user, restorableArchives] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: {
+        timesheets: {
+          orderBy: [{ year: "desc" }, { month: "desc" }],
+          include: { _count: { select: { entries: true } } },
+        },
       },
-    },
-  });
+    }),
+    listRestorableArchives(session.user.id),
+  ]);
   if (!user) redirect("/login");
 
   const incompleteProfile = !user.npp || !user.divisi;
@@ -58,6 +63,42 @@ export default async function DashboardPage() {
               Lengkapi profil
             </Link>
           </div>
+        ) : null}
+
+        {restorableArchives.length > 0 ? (
+          <section className="mb-6 rounded-xl border border-brand-200 bg-brand-50 px-4 py-4">
+            <h2 className="text-sm font-semibold text-brand-900">
+              Data terhapus bulan ini
+            </h2>
+            <p className="mt-1 text-xs text-brand-800">
+              Timesheet bulan berjalan yang dihapus masih dapat dipulihkan
+              beserta seluruh entrinya.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {restorableArchives.map((archive) => (
+                <li
+                  key={archive.id}
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-brand-100 bg-white px-4 py-3 sm:flex-row sm:items-center"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {periodLabel(archive.month, archive.year)} ·{" "}
+                      {archive.entryCount} entri
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Dihapus{" "}
+                      {archive.deletedAt.toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: "Asia/Jakarta",
+                      })}
+                    </p>
+                  </div>
+                  <RestoreTimesheetButton archiveId={archive.id} />
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
 
         <div className="mb-6 grid gap-4 sm:grid-cols-3">
