@@ -436,7 +436,6 @@ export default function TimesheetEditor({
     updateRow(row.day, { status: value });
   }
 
-  // Salin nilai pertama yang terisi pada satu kolom ke semua baris kosong.
   function withColumnValue(
     row: Row,
     field: AssignmentField,
@@ -454,6 +453,9 @@ export default function TimesheetEditor({
     }
   }
 
+  // Isi semua baris dengan nilai paling atas. Baris yang sudah berisi nilai
+  // berbeda ikut disamakan. Uncheck akan mengosongkan semua baris kecuali
+  // baris paling atas.
   function fillColumn(field: AssignmentField) {
     if (staleRef.current) {
       showConflict();
@@ -461,51 +463,49 @@ export default function TimesheetEditor({
     }
 
     const value = workingRows.find((row) => row[field].trim())?.[field].trim();
-    const targets = workingRows.filter((row) => !row[field].trim());
-    if (!value) return;
-    if (targets.length === 0) {
-      void toastInfo("Semua hari kerja pada kolom ini sudah terisi.");
+    if (!value) {
+      void toastInfo(
+        "Isi salah satu baris dulu, lalu centang untuk mengisi semua baris."
+      );
       return;
     }
 
-    for (const row of targets) markEntryDirty(row.date);
+    const changed = workingRows.filter((row) => row[field] !== value);
+    if (changed.length === 0) {
+      void toastInfo("Semua baris sudah berisi nilai yang sama.");
+      return;
+    }
+
+    for (const row of changed) markEntryDirty(row.date);
     setRows((current) =>
       current.map((row) =>
-        row[field].trim() ? row : withColumnValue(row, field, value)
+        allowsAssignment(row) ? withColumnValue(row, field, value) : row
       )
     );
-    setFillHistory((current) => ({
-      ...current,
-      [field]: { value, dates: targets.map((row) => row.date) },
-    }));
+    const snapshot = {
+      value,
+      dates: workingRows.map((row) => row.date),
+    };
+    setFillHistory((current) => ({ ...current, [field]: snapshot }));
     try {
       window.sessionStorage.setItem(
         fillStorageKey(timesheet.id, field),
-        JSON.stringify({ value, dates: targets.map((row) => row.date) })
+        JSON.stringify(snapshot)
       );
     } catch {
       // Riwayat undo tidak wajib tersedia.
     }
     void toastSuccess(
-      `${targets.length} baris diisi. Hilangkan centang untuk membatalkan.`
+      `${changed.length} baris diisi. Hilangkan centang untuk menghapus semua kecuali baris paling atas.`
     );
   }
 
-  // Batalkan pengisian otomatis terakhir pada satu kolom. Hanya sel yang masih
-  // berisi nilai hasil isi otomatis yang dikosongkan kembali.
+  // Kosongkan semua baris pada kolom ini kecuali baris paling atas.
   function undoFill(field: AssignmentField) {
     if (staleRef.current) {
       showConflict();
       return;
     }
-
-    const history = fillHistory[field];
-    if (!history) return;
-
-    const dates = new Set(history.dates);
-    const targets = rows.filter(
-      (row) => dates.has(row.date) && row[field] === history.value
-    );
 
     setFillHistory((current) => {
       const next = { ...current };
@@ -518,17 +518,25 @@ export default function TimesheetEditor({
       // Riwayat undo tidak wajib tersedia.
     }
 
+    const top = workingRows[0];
+    if (!top) return;
+
+    const targets = workingRows.filter(
+      (row) => row.date !== top.date && row[field].trim()
+    );
     if (targets.length === 0) return;
 
     for (const row of targets) markEntryDirty(row.date);
     setRows((current) =>
       current.map((row) =>
-        dates.has(row.date) && row[field] === history.value
+        allowsAssignment(row) && row.date !== top.date
           ? withColumnValue(row, field, "")
           : row
       )
     );
-    void toastInfo(`${targets.length} baris dikembalikan.`);
+    void toastInfo(
+      `${targets.length} baris dihapus. Baris paling atas tetap dipertahankan.`
+    );
   }
 
   async function onImportPdf(event: React.ChangeEvent<HTMLInputElement>) {
@@ -1031,10 +1039,11 @@ export default function TimesheetEditor({
                 <th className="px-3 py-3">Total</th>
                 <th className="px-3 py-3">Status</th>
                 {ASSIGNMENT_FIELDS.map(({ key, label }) => {
-                  const filled = Boolean(fillHistory[key]);
-                  const canFill =
-                    workingRows.some((row) => row[key].trim()) &&
-                    workingRows.some((row) => !row[key].trim());
+                  const values = workingRows.map((row) => row[key].trim());
+                  const topValue = values.find(Boolean) ?? "";
+                  const allSame =
+                    Boolean(topValue) && values.every((value) => value === topValue);
+                  const filled = Boolean(fillHistory[key]) || allSame;
                   return (
                     <th key={key} className="px-3 py-3">
                       <div className="flex items-center justify-between gap-3">
@@ -1045,14 +1054,13 @@ export default function TimesheetEditor({
                           onChange={() =>
                             filled ? undoFill(key) : fillColumn(key)
                           }
-                          disabled={!filled && !canFill}
-                          aria-label={`Isi semua baris kosong ${label}`}
+                          aria-label={`Isi semua baris ${label}`}
                           title={
                             filled
-                              ? "Hilangkan centang untuk membatalkan isi otomatis"
-                              : `Centang untuk menyalin nilai ${label} pertama ke semua baris kosong`
+                              ? "Hilangkan centang untuk menghapus semua baris kecuali baris paling atas"
+                              : `Centang untuk mengisi semua baris dengan nilai ${label} paling atas`
                           }
-                          className="h-3.5 w-3.5 cursor-pointer accent-brand-600 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="h-3.5 w-3.5 cursor-pointer accent-brand-600"
                         />
                       </div>
                     </th>
