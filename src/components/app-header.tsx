@@ -1,15 +1,26 @@
 import Link from "next/link";
 import LogoutButton from "@/components/logout-button";
 
+const NAV_ITEMS = [
+  { href: "/dashboard", label: "Timesheet", key: "dashboard" },
+  { href: "/dashboard/templates", label: "Template", key: "templates" },
+  { href: "/dashboard/profile", label: "Profile", key: "profile" },
+  { href: "/dashboard/how-to-use", label: "Docs", key: "how-to-use" },
+] as const;
+
+type NavKey = (typeof NAV_ITEMS)[number]["key"];
+
 export default function AppHeader({
   userName,
   active,
 }: {
   userName: string;
-  active?: "dashboard" | "profile" | "templates" | "how-to-use";
+  active?: NavKey;
 }) {
+  // Satu baris di semua ukuran layar: logo, menu (bisa digeser di HP), lalu
+  // nama pengguna dan tombol keluar.
   const linkClass = (isActive: boolean) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition ${
+    `shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-medium transition sm:px-3 sm:text-[13px] lg:rounded-lg lg:px-3 lg:py-2 lg:text-sm ${
       isActive
         ? "bg-brand-50 text-brand-700"
         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -17,44 +28,32 @@ export default function AppHeader({
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard"
-            aria-label="Timesheet App"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white"
-          >
-            T
-          </Link>
-          <nav className="ml-2 flex items-center gap-1 overflow-x-auto">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:h-16">
+        <Link
+          href="/dashboard"
+          aria-label="Timesheet App"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white"
+        >
+          T
+        </Link>
+
+        <nav
+          aria-label="Navigasi utama"
+          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto sm:gap-1 lg:overflow-visible"
+        >
+          {NAV_ITEMS.map((item) => (
             <Link
-              href="/dashboard"
-              className={`${linkClass(active === "dashboard")} whitespace-nowrap`}
+              key={item.key}
+              href={item.href}
+              className={linkClass(active === item.key)}
             >
-              Timesheet
+              {item.label}
             </Link>
-            <Link
-              href="/dashboard/templates"
-              className={`${linkClass(active === "templates")} whitespace-nowrap`}
-            >
-              Template
-            </Link>
-            <Link
-              href="/dashboard/profile"
-              className={`${linkClass(active === "profile")} whitespace-nowrap`}
-            >
-              Profil
-            </Link>
-            <Link
-              href="/dashboard/how-to-use"
-              className={`${linkClass(active === "how-to-use")} whitespace-nowrap`}
-            >
-              Cara Pakai
-            </Link>
-          </nav>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden max-w-[160px] truncate text-sm text-slate-600 sm:block">
+          ))}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden max-w-[120px] truncate text-sm text-slate-600 sm:block lg:max-w-[160px]">
             {userName}
           </span>
           <LogoutButton />

@@ -206,6 +206,25 @@ function Step({
   );
 }
 
+function ContentsNav({ className = "" }: { className?: string }) {
+  return (
+    <nav className={`grid grid-cols-2 gap-1 text-sm lg:grid-cols-1 ${className}`}>
+      {CONTENTS.map((item, index) => (
+        <a
+          key={item.id}
+          href={`#${item.id}`}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        >
+          <span className="w-5 shrink-0 text-[11px] font-semibold text-slate-400">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export default async function HowToUsePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -219,9 +238,9 @@ export default async function HowToUsePage() {
     <div className="min-h-screen">
       <AppHeader userName={userName} active="how-to-use" />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <section className="card mb-6 overflow-hidden">
-          <div className="bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 px-6 py-8 text-white sm:px-8">
+          <div className="bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 px-5 py-7 text-white sm:px-8 sm:py-8">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-100">
               Panduan Pengguna
             </p>
@@ -233,16 +252,16 @@ export default async function HowToUsePage() {
               Pernyataan Kehadiran. Ikuti langkahnya sesuai urutan, atau lompat ke bagian
               yang Anda butuhkan.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Link
                 href="/dashboard"
-                className="btn bg-white text-brand-700 hover:bg-brand-50 focus:ring-white/60"
+                className="btn w-full bg-white text-brand-700 hover:bg-brand-50 focus:ring-white/60 sm:w-auto"
               >
                 Buka dashboard
               </Link>
               <Link
                 href="/dashboard/profile"
-                className="btn border border-white/30 bg-white/10 text-white hover:bg-white/20 focus:ring-white/40"
+                className="btn w-full border border-white/30 bg-white/10 text-white hover:bg-white/20 focus:ring-white/40 sm:w-auto"
               >
                 Lengkapi profil
               </Link>
@@ -266,26 +285,19 @@ export default async function HowToUsePage() {
 
         <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)] lg:items-start">
           <aside className="lg:sticky lg:top-6">
-            <div className="card p-4">
+            <details className="card p-4 lg:hidden">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+                Daftar isi
+              </summary>
+              <ContentsNav className="mt-3" />
+            </details>
+            <div className="card hidden p-4 lg:block">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Daftar isi
               </p>
-              <nav className="mt-2 grid grid-cols-2 gap-1 text-sm lg:grid-cols-1">
-                {CONTENTS.map((item, index) => (
-                  <a
-                    key={item.id}
-                    href={`#${item.id}`}
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    <span className="w-5 shrink-0 text-[11px] font-semibold text-slate-400">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    {item.label}
-                  </a>
-                ))}
-              </nav>
+              <ContentsNav className="mt-2" />
             </div>
-            <div className="card mt-3 p-4 text-xs leading-relaxed text-slate-500">
+            <div className="card mt-3 hidden p-4 text-xs leading-relaxed text-slate-500 lg:block">
               <p className="font-semibold text-slate-700">Alur kilat</p>
               <p className="mt-1">
                 Profil → buat timesheet → isi tabel → simpan → generate Excel/Surat.
@@ -420,7 +432,31 @@ export default async function HowToUsePage() {
                 </li>
               </ul>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="space-y-2 md:hidden">
+                {STATUSES.map((status) => (
+                  <div
+                    key={status.code}
+                    className="rounded-xl border border-slate-200 p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`badge ${status.badge}`}>{status.code}</span>
+                      <span className="text-sm font-semibold text-slate-800">
+                        {status.label}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
+                      <span className="font-medium text-slate-500">Kapan: </span>
+                      {status.when}
+                    </p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-slate-600">
+                      <span className="font-medium text-slate-500">Hasil: </span>
+                      {status.result}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto rounded-xl border border-slate-200 md:block">
                 <table className="w-full min-w-[640px] border-collapse text-sm">
                   <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
@@ -712,8 +748,28 @@ export default async function HowToUsePage() {
               <p className="mt-1 text-sm text-slate-500">
                 Gejala yang sering muncul beserta solusinya.
               </p>
-              <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-[680px] border-collapse text-sm">
+              <div className="mt-4 space-y-2 md:hidden">
+                {TROUBLESHOOTING.map((item) => (
+                  <div
+                    key={item.symptom}
+                    className="rounded-xl border border-slate-200 p-3"
+                  >
+                    <p className="text-sm font-semibold text-slate-800">
+                      {item.symptom}
+                    </p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
+                      <span className="font-medium text-slate-500">Penyebab: </span>
+                      {item.cause}
+                    </p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-slate-600">
+                      <span className="font-medium text-slate-500">Solusi: </span>
+                      {item.solution}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 hidden overflow-x-auto rounded-xl border border-slate-200 md:block">
+                <table className="w-full min-w-[640px] border-collapse text-sm">
                   <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-3 py-2">Gejala</th>
@@ -768,11 +824,17 @@ export default async function HowToUsePage() {
                   Buat timesheet pertama atau lengkapi profil Anda terlebih dahulu.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Link href="/dashboard" className="btn-primary">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                <Link
+                  href="/dashboard"
+                  className="btn-primary w-full sm:w-auto"
+                >
                   Buka dashboard
                 </Link>
-                <Link href="/dashboard/profile" className="btn-secondary">
+                <Link
+                  href="/dashboard/profile"
+                  className="btn-secondary w-full sm:w-auto"
+                >
                   Lengkapi profil
                 </Link>
               </div>

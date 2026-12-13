@@ -14,9 +14,24 @@ export default function LogoutButton() {
         signOut({ callbackUrl: "/login" });
       }}
       disabled={loading}
-      className="btn-secondary"
+      aria-label={loading ? "Keluar..." : "Keluar"}
+      title="Keluar"
+      className="btn-secondary h-9 w-9 shrink-0 p-0"
     >
-      {loading ? "Keluar..." : "Keluar"}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        aria-hidden="true"
+        className="h-4 w-4"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M15 4h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2M10 8l-4 4 4 4M6 12h9"
+        />
+      </svg>
     </button>
   );
 }
