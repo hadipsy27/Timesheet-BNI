@@ -6,7 +6,7 @@ export default function AppHeader({
   active,
 }: {
   userName: string;
-  active?: "dashboard" | "profile" | "templates";
+  active?: "dashboard" | "profile" | "templates" | "how-to-use";
 }) {
   const linkClass = (isActive: boolean) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -26,21 +26,30 @@ export default function AppHeader({
           >
             T
           </Link>
-          <nav className="ml-2 flex items-center gap-1">
-            <Link href="/dashboard" className={linkClass(active === "dashboard")}>
+          <nav className="ml-2 flex items-center gap-1 overflow-x-auto">
+            <Link
+              href="/dashboard"
+              className={`${linkClass(active === "dashboard")} whitespace-nowrap`}
+            >
               Timesheet
             </Link>
             <Link
               href="/dashboard/templates"
-              className={linkClass(active === "templates")}
+              className={`${linkClass(active === "templates")} whitespace-nowrap`}
             >
               Template
             </Link>
             <Link
               href="/dashboard/profile"
-              className={linkClass(active === "profile")}
+              className={`${linkClass(active === "profile")} whitespace-nowrap`}
             >
               Profil
+            </Link>
+            <Link
+              href="/dashboard/how-to-use"
+              className={`${linkClass(active === "how-to-use")} whitespace-nowrap`}
+            >
+              Cara Pakai
             </Link>
           </nav>
         </div>

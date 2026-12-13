@@ -179,6 +179,8 @@ src/
 │  ├─ dashboard/
 │  │  ├─ page.tsx                 # daftar timesheet
 │  │  ├─ profile/                 # profil pengguna
+│  │  ├─ templates/               # preferensi template default
+│  │  ├─ how-to-use/              # panduan pengguna in-app
 │  │  └─ timesheets/[id]/         # editor entri harian
 │  └─ api/
 │     ├─ register/
